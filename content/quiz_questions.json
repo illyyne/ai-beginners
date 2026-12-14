@@ -1,0 +1,158 @@
+[
+  {
+    "question": "L'Intelligence Artificielle peut-elle vraiment penser comme un humain ?",
+    "choices": [
+      "Oui, les IA modernes pensent et ressentent comme nous",
+      "Non, l'IA simule des comportements intelligents sans aucune compréhension réelle",
+      "Pas encore, mais ce sera le cas d'ici 2 ans",
+      "Oui, mais seulement les IA de Google"
+    ],
+    "answer": 1,
+    "explanation": "L'IA ne \"pense\" pas. Elle applique des calculs mathématiques sur des données. Quand ChatGPT vous répond, il prédit le mot le plus probable après le précédent — comme un auto-complétion ultra-sophistiqué. Il n'a aucune conscience ni compréhension.",
+    "myth": "L'IA pense comme nous",
+    "icon": "brain"
+  },
+  {
+    "question": "Quand est-ce que l'Intelligence Artificielle a été inventée ?",
+    "choices": [
+      "Dans les années 2020 avec ChatGPT",
+      "Dans les années 2010 avec les smartphones",
+      "Dans les années 1950, il y a plus de 70 ans !",
+      "En 1999, en même temps qu'Internet"
+    ],
+    "answer": 2,
+    "explanation": "Le terme \"Intelligence Artificielle\" a été inventé en 1956 lors d'une conférence à Dartmouth. Les premiers programmes d'IA jouaient déjà aux échecs et résolvaient des problèmes mathématiques dans les années 50 ! Ce n'est pas du tout nouveau.",
+    "myth": "L'IA est une invention récente",
+    "icon": "calendar"
+  },
+  {
+    "question": "Un filtre Instagram qui met des oreilles de chat sur votre visage, c'est de l'IA ?",
+    "choices": [
+      "Non, c'est juste un filtre photo basique",
+      "Oui ! Il utilise de l'IA pour détecter votre visage en temps réel",
+      "Seulement sur iPhone, pas sur Android",
+      "C'est de la réalité augmentée, pas de l'IA"
+    ],
+    "answer": 1,
+    "explanation": "Ces filtres utilisent de vrais modèles d'IA (réseaux de neurones) pour détecter votre visage, identifier vos yeux, nez, bouche, et placer les éléments au bon endroit. L'IA est partout autour de vous, même dans les filtres rigolos !",
+    "myth": "L'IA c'est que pour les trucs sérieux",
+    "icon": "cat"
+  },
+  {
+    "question": "Pour créer une IA, il faut forcément être un génie en maths ?",
+    "choices": [
+      "Oui, il faut un doctorat en mathématiques",
+      "Non, aujourd'hui des outils permettent d'utiliser l'IA sans écrire de formules",
+      "Oui, et il faut aussi parler au moins 3 langues de programmation",
+      "Non, l'IA se programme toute seule maintenant"
+    ],
+    "answer": 1,
+    "explanation": "Comprendre les maths aide, mais des outils comme scikit-learn ou des plateformes no-code permettent à tout le monde de créer des modèles d'IA. C'est comme conduire une voiture : pas besoin d'être mécanicien ! Aujourd'hui on va d'ailleurs en construire ensemble, sans écrire une ligne de code.",
+    "myth": "L'IA c'est réservé aux génies",
+    "icon": "math"
+  },
+  {
+    "question": "L'IA est-elle toujours juste et objective dans ses décisions ?",
+    "choices": [
+      "Oui, contrairement aux humains, les machines ne sont jamais biaisées",
+      "Non, l'IA reproduit et amplifie souvent les biais présents dans ses données d'entraînement",
+      "Oui, les algorithmes sont purement mathématiques donc forcément neutres",
+      "Ça dépend du prix de l'IA"
+    ],
+    "answer": 1,
+    "explanation": "Une IA entraînée sur des données biaisées reproduira ces biais. Exemple réel : un outil de recrutement d'Amazon discriminait les femmes parce qu'il avait appris sur 10 ans de CV majoritairement masculins. L'IA est un miroir de nos données, pas un juge impartial.",
+    "myth": "L'ordinateur est toujours objectif",
+    "icon": "balance"
+  },
+  {
+    "question": "Combien de données faut-il pour entraîner une IA ?",
+    "choices": [
+      "Au moins 1 million d'exemples, sinon ça ne marche pas",
+      "Exactement 42 données, c'est le nombre magique",
+      "Ça dépend du problème : parfois 100 exemples suffisent, parfois il en faut des millions",
+      "Une seule donnée suffit, l'IA invente le reste"
+    ],
+    "answer": 2,
+    "explanation": "Il n'y a pas de nombre magique ! Pour classer des fruits par couleur, 50 exemples peuvent suffire. Pour conduire une voiture autonome, il faut des milliards d'images. Plus le problème est complexe, plus il faut de données. Aujourd'hui on verra qu'avec un petit jeu de données, on peut déjà obtenir de bons résultats.",
+    "myth": "Il faut toujours énormément de données",
+    "icon": "data"
+  },
+  {
+    "question": "Lequel de ces services n'utilise PAS d'Intelligence Artificielle ?",
+    "choices": [
+      "Le correcteur orthographique de votre téléphone",
+      "Les recommandations de vidéos sur YouTube/TikTok",
+      "Une calculatrice basique (2 + 2 = 4)",
+      "Le filtre anti-spam de votre boîte mail"
+    ],
+    "answer": 2,
+    "explanation": "Une calculatrice suit des règles fixes programmées par un humain — ce n'est pas de l'IA. Par contre, le correcteur auto, les recommandations de vidéos et les filtres anti-spam utilisent tous des modèles d'IA qui ont appris à partir de données !",
+    "myth": "Tout ce qui est informatique c'est de l'IA",
+    "icon": "calculator"
+  },
+  {
+    "question": "Que se passe-t-il si on montre uniquement des photos de chats à une IA censée reconnaître des animaux ?",
+    "choices": [
+      "Elle deviendra excellente pour reconnaître tous les animaux",
+      "Elle pensera que tout animal est un chat",
+      "Elle refusera de fonctionner",
+      "Elle apprendra automatiquement à reconnaître les chiens aussi"
+    ],
+    "answer": 1,
+    "explanation": "L'IA ne peut apprendre que ce qu'on lui montre ! Si elle ne voit que des chats, elle n'a aucune idée de ce qu'est un chien ou un oiseau. C'est comme un enfant qui n'aurait vu que des chats de sa vie. C'est pour ça que la qualité et la diversité des données sont essentielles.",
+    "myth": "L'IA comprend le monde toute seule",
+    "icon": "cat2"
+  },
+  {
+    "question": "L'IA peut-elle être créative ? Par exemple, peindre un vrai tableau original ?",
+    "choices": [
+      "Oui, l'IA est aussi créative qu'un artiste humain",
+      "Non, l'IA ne peut que copier exactement des œuvres existantes",
+      "Elle peut générer des images nouvelles, mais en recombinant des patterns appris — ce n'est pas de la créativité au sens humain",
+      "L'IA ne sait pas du tout travailler avec des images"
+    ],
+    "answer": 2,
+    "explanation": "Les IA génératives (DALL-E, Midjourney) créent des images qui n'existaient pas, mais elles le font en recombinant des motifs statistiques appris sur des millions d'images. C'est impressionnant, mais ce n'est pas la créativité humaine — il n'y a ni intention, ni émotion, ni vécu derrière.",
+    "myth": "L'IA est créative comme un humain",
+    "icon": "art"
+  },
+  {
+    "question": "Si une IA de diagnostic médical a 95% de précision, peut-on lui faire confiance à 100% ?",
+    "choices": [
+      "Oui, 95% c'est mieux que la plupart des médecins",
+      "Non, 5% d'erreurs sur des millions de patients ça fait beaucoup de mauvais diagnostics !",
+      "Oui, 95% ça veut dire quasi parfait",
+      "Non, parce que les IA ne sont jamais au-dessus de 50%"
+    ],
+    "answer": 1,
+    "explanation": "95% ça semble super, mais sur 1 million de patients, ça fait 50 000 erreurs ! En médecine, chaque erreur peut être grave. C'est pourquoi l'IA est un outil d'aide à la décision, pas un remplaçant du médecin. Les chiffres de performance sont importants mais il faut toujours les mettre en contexte.",
+    "myth": "95% de précision = quasi parfait",
+    "icon": "medical"
+  },
+  {
+    "question": "Qu'est-ce que ChatGPT fait réellement quand il vous répond ?",
+    "choices": [
+      "Il cherche la réponse sur Internet en temps réel",
+      "Il réfléchit au problème comme un humain puis formule sa pensée",
+      "Il prédit le mot suivant le plus probable, encore et encore, jusqu'à former une phrase",
+      "Il copie-colle des réponses d'une base de données"
+    ],
+    "answer": 2,
+    "explanation": "ChatGPT est un modèle de langage qui prédit le mot suivant le plus probable étant donné les mots précédents. C'est comme un auto-complétion surpuissant ! Il ne \"comprend\" pas, ne \"réfléchit\" pas, et ne cherche pas sur Internet (sauf si on lui donne cet outil). Il génère du texte mot par mot, statistiquement.",
+    "myth": "ChatGPT comprend ce qu'il dit",
+    "icon": "chat"
+  },
+  {
+    "question": "Les voitures autonomes sont-elles prêtes à rouler partout sans conducteur ?",
+    "choices": [
+      "Oui, la technologie est au point depuis 2020",
+      "Non, elles fonctionnent bien dans certaines conditions mais pas dans toutes les situations",
+      "Oui, mais les gouvernements bloquent leur déploiement",
+      "Non, les voitures autonomes n'existent pas encore"
+    ],
+    "answer": 1,
+    "explanation": "Les voitures autonomes marchent bien sur autoroute par beau temps, mais galèrent encore avec la pluie, la neige, les travaux, ou un piéton qui traverse de manière inattendue. L'IA n'est pas magique : elle a ses limites, et le monde réel est beaucoup plus imprévisible que les données d'entraînement.",
+    "myth": "Les voitures autonomes sont prêtes",
+    "icon": "car"
+  }
+]

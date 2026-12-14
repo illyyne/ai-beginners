@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IA pour Debutants — Demos Interactives</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <h1>L'Intelligence Artificielle pour les Debutants</h1>
+  <p>Explorez le Machine Learning et les reseaux de neurones de maniere interactive</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="draw" role="tab" aria-selected="true">
+    <span class="tab-icon">&#x1F36A;</span> Cookies &amp; IA
+  </button>
+  <button class="tab" data-tab="nn" role="tab" aria-selected="false">
+    <span class="tab-icon">&#x1F9E0;</span> Algorithmes IA
+  </button>
+  <button class="tab" data-tab="cnn" role="tab" aria-selected="false">
+    <span class="tab-icon">&#x1F441;</span> Vision par IA
+  </button>
+</nav>
+
+<main>
+
+  <!-- ================================================================== -->
+  <!-- DEMO 1: Cookie Classifier — Step-by-step guided                   -->
+  <!-- ================================================================== -->
+  <section id="draw" class="tab-content active">
+
+    <!-- Step progress bar -->
+    <div class="steps-bar" id="draw-steps">
+      <button class="step active" data-step="1">
+        <span class="step-num">1</span>
+        <span class="step-label">Les cookies</span>
+      </button>
+      <button class="step" data-step="2">
+        <span class="step-num">2</span>
+        <span class="step-label">La frontiere</span>
+      </button>
+      <button class="step" data-step="3">
+        <span class="step-num">3</span>
+        <span class="step-label">Le test</span>
+      </button>
+    </div>
+
+    <!-- Explanation card (changes with step) -->
+    <div id="draw-explanation" class="explanation-card"></div>
+
+    <!-- Milestone / encouragement -->
+    <div id="draw-milestone" class="milestone-card" style="display:none;"></div>
+
+    <div class="demo-layout">
+      <div class="demo-sidebar">
+
+        <!-- Step 1: Cookie data -->
+        <div id="draw-panel-place" class="control-panel">
+          <div class="control-group">
+            <label>Placer un cookie</label>
+            <div class="class-selector">
+              <button id="draw-classA" class="class-btn active" data-class="0">
+                <span style="font-size:1.2em">&#x1F36A;</span> Bon cookie
+              </button>
+              <button id="draw-classB" class="class-btn" data-class="1">
+                <span style="font-size:1.2em">&#x1F4A9;</span> Rate
+              </button>
+            </div>
+          </div>
+          <div class="control-group">
+            <label>Ou charger un exemple :</label>
+            <div class="preset-grid">
+              <button class="preset-btn" data-preset="cookies">
+                <span class="preset-icon">&#x1F36A;</span>
+                <span>Cookies</span>
+              </button>
+              <button class="preset-btn" data-preset="cookies-hard">
+                <span class="preset-icon">&#x1F36A;</span>
+                <span>Cookies &#x1F525;</span>
+              </button>
+              <button class="preset-btn" data-preset="moons">
+                <span class="preset-icon">&#x1F319;</span>
+                <span>Lunes</span>
+              </button>
+              <button class="preset-btn" data-preset="moons-hard">
+                <span class="preset-icon">&#x1F319;</span>
+                <span>Lunes &#x1F525;</span>
+              </button>
+              <button class="preset-btn" data-preset="xor">
+                <span class="preset-icon">&#x2716;</span>
+                <span>XOR</span>
+              </button>
+              <button class="preset-btn" data-preset="xor-hard">
+                <span class="preset-icon">&#x2716;</span>
+                <span>XOR &#x1F525;</span>
+              </button>
+              <button class="preset-btn" data-preset="circles">
+                <span class="preset-icon">&#x25CE;</span>
+                <span>Cercles</span>
+              </button>
+              <button class="preset-btn" data-preset="circles-hard">
+                <span class="preset-icon">&#x25CE;</span>
+                <span>Cercles &#x1F525;</span>
+              </button>
+              <button class="preset-btn" data-preset="spiral">
+                <span class="preset-icon">&#x1F300;</span>
+                <span>Spirale</span>
+              </button>
+              <button class="preset-btn" data-preset="spiral-hard">
+                <span class="preset-icon">&#x1F300;</span>
+                <span>Spirale &#x1F525;</span>
+              </button>
+            </div>
+          </div>
+          <div class="control-group">
+            <button id="draw-clear" class="btn btn-secondary btn-block">Effacer tout</button>
+          </div>
+          <div id="draw-next1" class="control-group" style="display:none;">
+            <button class="btn btn-primary btn-block btn-next" data-goto="2">Trouver la frontiere &#8594;</button>
+          </div>
+        </div>
+
+        <!-- Step 2: Boundary selection -->
+        <div id="draw-panel-boundary" class="control-panel" style="display:none;">
+          <div class="control-group">
+            <label for="draw-boundary-type">Type de frontiere</label>
+            <select id="draw-boundary-type">
+              <option value="linear">Ligne droite</option>
+              <option value="rect">Rectangle</option>
+              <option value="ellipse">Ellipse</option>
+            </select>
+          </div>
+
+          <!-- Linear parameters -->
+          <div id="draw-params-linear">
+            <div class="control-group">
+              <label>Pente : <span id="draw-slope-val">0.00</span></label>
+              <input type="range" id="draw-slope" min="-0.5" max="0.5" step="0.01" value="0">
+            </div>
+            <div class="control-group">
+              <label><span id="draw-lbl-intercept">Position (temps a 180°C)</span> : <span id="draw-intercept-val">15</span><span id="draw-unit-intercept"> min</span></label>
+              <input type="range" id="draw-intercept" min="5" max="35" step="0.5" value="15">
+            </div>
+          </div>
+
+          <!-- Rectangle parameters -->
+          <div id="draw-params-rect" style="display:none;">
+            <div class="control-group">
+              <label><span id="draw-lbl-rx1">Temp. min</span> : <span id="draw-rect-x1-val">150</span><span id="draw-unit-rx1">°C</span></label>
+              <input type="range" id="draw-rect-x1" min="100" max="260" step="1" value="150">
+            </div>
+            <div class="control-group">
+              <label><span id="draw-lbl-rx2">Temp. max</span> : <span id="draw-rect-x2-val">210</span><span id="draw-unit-rx2">°C</span></label>
+              <input type="range" id="draw-rect-x2" min="100" max="260" step="1" value="210">
+            </div>
+            <div class="control-group">
+              <label><span id="draw-lbl-ry1">Temps min</span> : <span id="draw-rect-y1-val">10</span><span id="draw-unit-ry1"> min</span></label>
+              <input type="range" id="draw-rect-y1" min="5" max="35" step="1" value="10">
+            </div>
+            <div class="control-group">
+              <label><span id="draw-lbl-ry2">Temps max</span> : <span id="draw-rect-y2-val">22</span><span id="draw-unit-ry2"> min</span></label>
+              <input type="range" id="draw-rect-y2" min="5" max="35" step="1" value="22">
+            </div>
+          </div>
+
+          <!-- Ellipse parameters -->
+          <div id="draw-params-ellipse" style="display:none;">
+            <div class="control-group">
+              <label><span id="draw-lbl-ecx">Centre temp.</span> : <span id="draw-ell-cx-val">180</span><span id="draw-unit-ecx">°C</span></label>
+              <input type="range" id="draw-ell-cx" min="100" max="260" step="1" value="180">
+            </div>
+            <div class="control-group">
+              <label><span id="draw-lbl-ecy">Centre temps</span> : <span id="draw-ell-cy-val">15</span><span id="draw-unit-ecy"> min</span></label>
+              <input type="range" id="draw-ell-cy" min="5" max="35" step="0.5" value="15">
+            </div>
+            <div class="control-group">
+              <label><span id="draw-lbl-ew">Largeur</span> : <span id="draw-ell-w-val">60</span><span id="draw-unit-ew">°C</span></label>
+              <input type="range" id="draw-ell-w" min="10" max="160" step="1" value="60">
+            </div>
+            <div class="control-group">
+              <label><span id="draw-lbl-eh">Hauteur</span> : <span id="draw-ell-h-val">12</span><span id="draw-unit-eh"> min</span></label>
+              <input type="range" id="draw-ell-h" min="2" max="30" step="0.5" value="12">
+            </div>
+            <div class="control-group">
+              <label>Rotation : <span id="draw-ell-rot-val">0</span>°</label>
+              <input type="range" id="draw-ell-rot" min="-90" max="90" step="1" value="0">
+            </div>
+          </div>
+
+          <!-- Performance card -->
+          <div id="draw-perf" class="perf-card">
+            <div class="perf-row">
+              <span class="perf-label">Cookies places</span>
+              <span class="perf-value" id="draw-count">0</span>
+            </div>
+            <div class="perf-row">
+              <span class="perf-label">Precision</span>
+              <span class="perf-value" id="draw-accuracy">—</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <button class="btn btn-primary btn-block btn-next" data-goto="3">Tester mon modele &#8594;</button>
+          </div>
+        </div>
+
+        <!-- Step 3: Test set -->
+        <div id="draw-panel-test" class="control-panel" style="display:none;">
+          <div class="control-group">
+            <button id="draw-generate-test" class="btn btn-primary btn-block">
+              &#x1F500; Re-melanger 70% / 30%
+            </button>
+          </div>
+
+          <div class="perf-card">
+            <div class="perf-row">
+              <span class="perf-label">&#x1F4D6; Entrainement</span>
+              <span class="perf-value" id="draw-train-acc">—</span>
+            </div>
+            <div class="perf-row">
+              <span class="perf-label">&#x1F9EA; Test</span>
+              <span class="perf-value" id="draw-test-acc">—</span>
+            </div>
+          </div>
+
+          <!-- Overfitting indicator -->
+          <div id="draw-overfit" class="overfit-indicator" style="display:none;">
+            <div class="overfit-header">
+              <span id="draw-overfit-icon" class="overfit-icon"></span>
+              <span id="draw-overfit-label" class="overfit-label"></span>
+            </div>
+            <div class="overfit-bar-track">
+              <div class="overfit-bar-fill" id="draw-overfit-fill"></div>
+            </div>
+            <div class="overfit-hint" id="draw-overfit-hint"></div>
+          </div>
+
+          <div class="info-box">
+            <strong>Pourquoi separer ?</strong><br>
+            On melange toutes les donnees et on en garde <strong>70%</strong> pour
+            l'entrainement (ronds transparents) et <strong>30%</strong> pour le test
+            (losanges). Si la precision du test est plus basse, ta frontiere ne
+            <em>generalise</em> pas bien — c'est le surapprentissage ! Clique
+            plusieurs fois pour re-melanger.
+          </div>
+
+          <div class="control-group">
+            <button class="btn btn-outline btn-block" data-goto="2">Ajuster la frontiere</button>
+          </div>
+          <div class="control-group">
+            <button class="btn btn-secondary btn-block" data-goto="1">Recommencer</button>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="demo-main">
+        <canvas id="draw-canvas" width="650" height="520"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== -->
+  <!-- DEMO 2: AI Algorithms — KNN, Decision Tree, Neural Network        -->
+  <!-- ================================================================== -->
+  <section id="nn" class="tab-content">
+
+    <!-- Step progress bar -->
+    <div class="steps-bar" id="algo-steps">
+      <button class="step active" data-step="1">
+        <span class="step-num">1</span>
+        <span class="step-label">Les donnees</span>
+      </button>
+      <button class="step" data-step="2">
+        <span class="step-num">2</span>
+        <span class="step-label">L'algorithme</span>
+      </button>
+      <button class="step" data-step="3">
+        <span class="step-num">3</span>
+        <span class="step-label">Comparez !</span>
+      </button>
+    </div>
+
+    <!-- Explanation card -->
+    <div id="algo-explanation" class="explanation-card"></div>
+
+    <!-- Milestone / encouragement -->
+    <div id="algo-milestone" class="milestone-card" style="display:none;"></div>
+
+    <div class="demo-layout">
+      <div class="demo-sidebar">
+
+        <!-- Step 1: Choose dataset (same presets as Demo 1) -->
+        <div id="algo-panel-data" class="control-panel">
+          <div class="control-group">
+            <label>Les memes donnees que dans le Demo 1 :</label>
+            <div class="preset-grid">
+              <button class="preset-btn algo-preset active" data-preset="cookies">
+                <span class="preset-icon">&#x1F36A;</span>
+                <span>Cookies</span>
+              </button>
+              <button class="preset-btn algo-preset" data-preset="cookies-hard">
+                <span class="preset-icon">&#x1F36A;</span>
+                <span>Cookies &#x1F525;</span>
+              </button>
+              <button class="preset-btn algo-preset" data-preset="moons">
+                <span class="preset-icon">&#x1F319;</span>
+                <span>Lunes</span>
+              </button>
+              <button class="preset-btn algo-preset" data-preset="moons-hard">
+                <span class="preset-icon">&#x1F319;</span>
+                <span>Lunes &#x1F525;</span>
+              </button>
+              <button class="preset-btn algo-preset" data-preset="xor">
+                <span class="preset-icon">&#x2716;</span>
+                <span>XOR</span>
+              </button>
+              <button class="preset-btn algo-preset" data-preset="xor-hard">
+                <span class="preset-icon">&#x2716;</span>
+                <span>XOR &#x1F525;</span>
+              </button>
+              <button class="preset-btn algo-preset" data-preset="circles">
+                <span class="preset-icon">&#x25CE;</span>
+                <span>Cercles</span>
+              </button>
+              <button class="preset-btn algo-preset" data-preset="circles-hard">
+                <span class="preset-icon">&#x25CE;</span>
+                <span>Cercles &#x1F525;</span>
+              </button>
+              <button class="preset-btn algo-preset" data-preset="spiral">
+                <span class="preset-icon">&#x1F300;</span>
+                <span>Spirale</span>
+              </button>
+              <button class="preset-btn algo-preset" data-preset="spiral-hard">
+                <span class="preset-icon">&#x1F300;</span>
+                <span>Spirale &#x1F525;</span>
+              </button>
+            </div>
+          </div>
+          <div class="control-group">
+            <button class="btn btn-primary btn-block btn-next" data-goto="2">Choisir l'algorithme &#8594;</button>
+          </div>
+        </div>
+
+        <!-- Step 2: Algorithm selection + parameters -->
+        <div id="algo-panel-algo" class="control-panel" style="display:none;">
+          <div class="control-group">
+            <label for="algo-type">Algorithme</label>
+            <select id="algo-type">
+              <option value="linear">Lineaire (droite)</option>
+              <option value="ellipsoid">Ellipsoide (QDA)</option>
+              <option value="knn">KNN (K plus proches voisins)</option>
+              <option value="tree">Arbre de decision</option>
+              <option value="nn">Reseau de neurones</option>
+            </select>
+          </div>
+
+          <!-- Algorithm description -->
+          <div id="algo-desc" class="info-box" style="margin-bottom:12px;"></div>
+
+          <!-- Linear params (no tunable parameters) -->
+          <div id="algo-params-linear" style="display:none;"></div>
+
+          <!-- Ellipsoid params (no tunable parameters) -->
+          <div id="algo-params-ellipsoid" style="display:none;"></div>
+
+          <!-- KNN params -->
+          <div id="algo-params-knn" style="display:none;">
+            <div class="control-group">
+              <label>Nombre de voisins (K) : <span id="algo-knn-k-val">5</span></label>
+              <input type="range" id="algo-knn-k" min="1" max="25" step="2" value="5">
+            </div>
+          </div>
+
+          <!-- Tree params -->
+          <div id="algo-params-tree" style="display:none;">
+            <div class="control-group">
+              <label>Profondeur max : <span id="algo-tree-depth-val">4</span></label>
+              <input type="range" id="algo-tree-depth" min="1" max="10" step="1" value="4">
+            </div>
+          </div>
+
+          <!-- NN params -->
+          <div id="algo-params-nn" style="display:none;">
+            <div class="control-group">
+              <label>Couches cachees : <span id="algo-nn-layers-val">2</span></label>
+              <input type="range" id="algo-nn-layers" min="1" max="4" step="1" value="2">
+            </div>
+            <div class="control-group">
+              <label>Neurones / couche : <span id="algo-nn-neurons-val">8</span></label>
+              <input type="range" id="algo-nn-neurons" min="2" max="32" step="1" value="8">
+            </div>
+            <div class="control-group">
+              <label for="algo-nn-activation">Activation</label>
+              <select id="algo-nn-activation">
+                <option value="relu">ReLU</option>
+                <option value="tanh">Tanh</option>
+                <option value="sigmoid">Sigmoid</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <label>Vitesse : <span id="algo-nn-lr-val">0.0316</span></label>
+              <input type="range" id="algo-nn-lr" min="-3" max="0" step="0.1" value="-1.5">
+            </div>
+            <div class="control-group btn-row" style="display:none;">
+              <button id="algo-nn-play" class="btn btn-primary">&#9654; Entrainer</button>
+              <button id="algo-nn-pause" class="btn btn-secondary" style="display:none;">&#10074;&#10074; Pause</button>
+              <button id="algo-nn-reset" class="btn btn-outline">Reset</button>
+            </div>
+          </div>
+
+          <!-- Training & classification animation -->
+          <div class="control-group" id="algo-anim-controls">
+            <button id="algo-anim-train" class="btn btn-primary btn-block">&#9654; Voir l'entrainement</button>
+            <button id="algo-anim-classify" class="btn btn-outline btn-block" style="display:none;">&#127919; Classer les points</button>
+            <button id="algo-anim-stop" class="btn btn-secondary btn-block" style="display:none;">&#9209; Arreter</button>
+            <div id="algo-anim-progress" class="anim-progress" style="display:none;">
+              <div id="algo-anim-progress-bar" class="anim-progress-bar"></div>
+              <span id="algo-anim-progress-text" class="anim-progress-text"></span>
+            </div>
+          </div>
+
+          <!-- Performance card -->
+          <div class="perf-card">
+            <div class="perf-row">
+              <span class="perf-label">Points</span>
+              <span class="perf-value" id="algo-count">0</span>
+            </div>
+            <div class="perf-row">
+              <span class="perf-label">Precision</span>
+              <span class="perf-value" id="algo-accuracy">—</span>
+            </div>
+            <div class="perf-row" id="algo-epoch-row" style="display:none;">
+              <span class="perf-label">Epoch</span>
+              <span class="perf-value" id="algo-epoch">0</span>
+            </div>
+          </div>
+
+          <!-- Insight card — contextual explanation -->
+          <div id="algo-insight" class="insight-card" style="display:none;"></div>
+
+          <div class="control-group">
+            <button class="btn btn-primary btn-block btn-next" data-goto="3">Comparer tous &#8594;</button>
+          </div>
+        </div>
+
+        <!-- Step 3: Compare all algorithms -->
+        <div id="algo-panel-compare" class="control-panel" style="display:none;">
+          <div id="algo-compare-results"></div>
+          <div id="algo-compare-surfaces" class="compare-surfaces"></div>
+          <div class="control-group">
+            <button id="algo-run-all" class="btn btn-primary btn-block">&#x1F504; Relancer tous</button>
+          </div>
+          <div class="control-group">
+            <button class="btn btn-outline btn-block" data-goto="2">Modifier parametres</button>
+          </div>
+          <div class="control-group">
+            <button class="btn btn-secondary btn-block" data-goto="1">Changer donnees</button>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="demo-main">
+        <!-- Decision surface -->
+        <div class="nn-surface-container">
+          <div class="section-label">Surface de decision</div>
+          <canvas id="nn-canvas" width="600" height="400"></canvas>
+        </div>
+        <!-- Click-to-explore hint (step 2) -->
+        <div id="algo-click-hint" class="algo-click-hint" style="display:none;">
+          <span>&#x1F446;</span> Clique sur la surface pour voir comment l'algorithme decide !
+        </div>
+        <!-- KNN explanation panel -->
+        <div id="algo-knn-viz" class="algo-extra-viz" style="display:none;">
+          <div class="section-label">&#x1F50D; Comment KNN decide</div>
+          <div id="algo-knn-explanation" class="knn-explanation"></div>
+        </div>
+        <!-- Tree diagram -->
+        <div id="algo-tree-viz" class="algo-extra-viz" style="display:none;">
+          <div class="section-label">&#x1F333; Arbre de decision</div>
+          <canvas id="tree-diagram-canvas" width="600" height="280"></canvas>
+        </div>
+        <!-- Network architecture (NN only) -->
+        <div id="algo-nn-viz" style="display:none;">
+          <div class="nn-arch-container">
+            <div class="section-label">Architecture du reseau</div>
+            <canvas id="nn-arch-canvas" width="600" height="180"></canvas>
+          </div>
+          <div class="loss-container">
+            <div class="section-label">Courbe d'erreur (loss)</div>
+            <canvas id="nn-loss-canvas" width="600" height="120"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== -->
+  <!-- DEMO 3: CNN Explorer — Step-by-step guided                        -->
+  <!-- ================================================================== -->
+  <section id="cnn" class="tab-content">
+
+    <!-- Step progress bar -->
+    <div class="steps-bar" id="cnn-steps">
+      <button class="step active" data-step="1">
+        <span class="step-num">1</span>
+        <span class="step-label">Choisir un alien</span>
+      </button>
+      <button class="step" data-step="2">
+        <span class="step-num">2</span>
+        <span class="step-label">La prediction</span>
+      </button>
+      <button class="step" data-step="3">
+        <span class="step-num">3</span>
+        <span class="step-label">Ou regarde l'IA ?</span>
+      </button>
+      <button class="step" data-step="4">
+        <span class="step-num">4</span>
+        <span class="step-label">Dans le cerveau du CNN</span>
+      </button>
+    </div>
+
+    <!-- Explanation card -->
+    <div id="cnn-explanation" class="explanation-card"></div>
+
+    <!-- Milestone / encouragement -->
+    <div id="cnn-milestone" class="milestone-card" style="display:none;"></div>
+
+    <div class="demo-layout">
+      <div class="demo-sidebar">
+        <!-- Species legend (always visible) -->
+        <div class="species-row" style="justify-content:flex-start;gap:6px;margin-bottom:8px;">
+          <span class="species-badge" style="--sp-bg:#d1fae5;--sp-color:#065f46;font-size:0.75em;">&#x1F98E; Krythik</span>
+          <span class="species-badge" style="--sp-bg:#dbeafe;--sp-color:#1e40af;font-size:0.75em;">&#x1F419; Abyssal</span>
+          <span class="species-badge" style="--sp-bg:#ede9fe;--sp-color:#5b21b6;font-size:0.75em;">&#x1F916; Anthroide</span>
+          <span class="species-badge" style="--sp-bg:#fef3c7;--sp-color:#92400e;font-size:0.75em;">&#9729;&#65039; Fluffony</span>
+        </div>
+
+        <!-- Filter buttons (visible from step 1) -->
+        <div class="control-group" id="cnn-filter-group">
+          <label>Filtrer</label>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm cnn-filter active" data-filter="all">Toutes</button>
+            <button class="btn btn-outline btn-sm cnn-filter" data-filter="correct">Correctes</button>
+            <button class="btn btn-outline btn-sm cnn-filter" data-filter="wrong">Erreurs</button>
+          </div>
+        </div>
+        <div id="cnn-gallery" class="cnn-gallery"></div>
+        <div id="cnn-stats" class="perf-card" style="display:none;">
+          <div class="perf-row">
+            <span class="perf-label">Images</span>
+            <span class="perf-value" id="cnn-total">—</span>
+          </div>
+          <div class="perf-row">
+            <span class="perf-label">Precision</span>
+            <span class="perf-value" id="cnn-acc">—</span>
+          </div>
+        </div>
+
+        <!-- Step 3 sidebar controls -->
+        <div id="cnn-sidebar-gradcam" style="display:none;">
+          <div class="control-group">
+            <label for="cnn-overlay-strength">Force de l'overlay : <span id="cnn-overlay-val">0.50</span></label>
+            <input type="range" id="cnn-overlay-strength" min="0" max="1" step="0.05" value="0.5">
+          </div>
+          <div class="info-box" style="font-size:0.8em;">
+            <strong>Couche 2</strong> = bords simples<br>
+            <strong>Couche 3</strong> = formes et textures<br>
+            <strong>Couche 4</strong> = decision finale
+          </div>
+          <div class="control-group" style="margin-top:12px;">
+            <label style="font-size:0.8em;font-weight:600;">Legende des couleurs :</label>
+            <div class="heatmap-legend">
+              <canvas id="cnn-legend-bar" width="200" height="18"></canvas>
+              <div class="heatmap-legend-labels">
+                <span>Ignore</span>
+                <span>Regarde un peu</span>
+                <span>Regarde beaucoup</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Navigation buttons -->
+        <div id="cnn-nav-next" style="display:none;">
+          <button id="cnn-next-btn" class="btn btn-primary btn-block btn-next">Etape suivante &#8594;</button>
+        </div>
+      </div>
+
+      <div class="demo-main">
+
+        <!-- Step 1: Placeholder (choose an image) -->
+        <div id="cnn-step1-panel">
+          <div id="cnn-placeholder" class="placeholder">
+            <div class="placeholder-icon">&#x1F441;</div>
+            <p>Cliquez sur une image dans la galerie a gauche pour commencer !</p>
+            <p class="placeholder-hint">
+              Un modele ResNet18 a ete entraine pour reconnaitre 4 especes d'aliens fictives.
+              Choisissez une image pour voir ce que l'IA predit.
+            </p>
+          </div>
+        </div>
+
+        <!-- Step 2: Prediction result -->
+        <div id="cnn-step2-panel" style="display:none;">
+          <div class="cnn-detail-top">
+            <div class="cnn-image-box">
+              <img id="cnn-original" alt="Image selectionnee">
+            </div>
+            <div id="cnn-prediction" class="cnn-prediction"></div>
+          </div>
+        </div>
+
+        <!-- Step 3: Multi-layer Grad-CAM + per-species discriminative features -->
+        <div id="cnn-step3-panel" style="display:none;">
+          <div class="cnn-detail-top" style="margin-bottom:16px;">
+            <div class="cnn-image-box">
+              <img id="cnn-original-step3" alt="Image selectionnee">
+            </div>
+            <div id="cnn-prediction-step3" class="cnn-prediction"></div>
+          </div>
+
+          <!-- Species selector for layer flow -->
+          <div class="section-label" style="margin-bottom:8px;">Choisissez une espece pour voir ses couches d'attention :</div>
+          <div class="cnn-species-selector" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <button class="cnn-species-btn active" data-species="Krythik" style="--sp-color:#10b981;">&#x1F98E; Krythik</button>
+            <button class="cnn-species-btn" data-species="Abyssal" style="--sp-color:#3b82f6;">&#x1F419; Abyssal</button>
+            <button class="cnn-species-btn" data-species="Anthroide" style="--sp-color:#8b5cf6;">&#x1F916; Anthroide</button>
+            <button class="cnn-species-btn" data-species="Fluffony" style="--sp-color:#f59e0b;">&#x2601;&#xFE0F; Fluffony</button>
+          </div>
+
+          <!-- Section A: Layer progression for selected species -->
+          <div class="cnn-layer-flow">
+            <div class="cnn-layer-item">
+              <div class="cnn-viz-label">&#x1F4F8; Original</div>
+              <canvas id="cnn-original-canvas" width="224" height="224"></canvas>
+              <div class="cnn-layer-desc">L'image brute</div>
+            </div>
+            <div class="cnn-layer-arrow">&#x27A1;</div>
+            <div class="cnn-layer-item">
+              <div class="cnn-viz-label">&#x1F4CF; Couche 2 : Bords</div>
+              <canvas id="cnn-layer2-canvas" width="224" height="224"></canvas>
+              <div class="cnn-layer-desc">Lignes et contours</div>
+            </div>
+            <div class="cnn-layer-arrow">&#x27A1;</div>
+            <div class="cnn-layer-item">
+              <div class="cnn-viz-label">&#x1F536; Couche 3 : Formes</div>
+              <canvas id="cnn-layer3-canvas" width="224" height="224"></canvas>
+              <div class="cnn-layer-desc">Parties et textures</div>
+            </div>
+            <div class="cnn-layer-arrow">&#x27A1;</div>
+            <div class="cnn-layer-item cnn-layer-decision">
+              <div class="cnn-viz-label">&#x1F3AF; Couche 4 : Decision</div>
+              <canvas id="cnn-layer4-canvas" width="224" height="224"></canvas>
+              <div class="cnn-layer-desc">Ce qui decide l'espece</div>
+            </div>
+          </div>
+
+          <!-- Section B: Compare all species at the decision layer -->
+          <div class="section-label" style="margin-top:20px;margin-bottom:8px;">Comparaison : ou regarde l'IA pour chaque espece ? (couche 4 — decision)</div>
+          <div class="cnn-species-flow">
+            <div class="cnn-species-item">
+              <div class="cnn-viz-label" style="color:#10b981;">&#x1F98E; Krythik</div>
+              <canvas id="cnn-cls-krythik" width="224" height="224"></canvas>
+            </div>
+            <div class="cnn-species-item">
+              <div class="cnn-viz-label" style="color:#3b82f6;">&#x1F419; Abyssal</div>
+              <canvas id="cnn-cls-abyssal" width="224" height="224"></canvas>
+            </div>
+            <div class="cnn-species-item">
+              <div class="cnn-viz-label" style="color:#8b5cf6;">&#x1F916; Anthroide</div>
+              <canvas id="cnn-cls-anthroide" width="224" height="224"></canvas>
+            </div>
+            <div class="cnn-species-item">
+              <div class="cnn-viz-label" style="color:#f59e0b;">&#x2601;&#xFE0F; Fluffony</div>
+              <canvas id="cnn-cls-fluffony" width="224" height="224"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4: CNN Animation (browser-rendered) -->
+        <div id="cnn-step4-panel" style="display:none;">
+          <div class="control-group" style="margin-bottom:8px;">
+            <label for="cnn-frame-slider">Etape du CNN : <span id="cnn-frame-label">1 / 10</span></label>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <button id="cnn-autoplay" class="btn btn-primary btn-sm" style="width:40px;height:40px;border-radius:50%;padding:0;font-size:1.2em;">&#9654;</button>
+              <input type="range" id="cnn-frame-slider" min="0" max="9" step="1" value="0" style="flex:1;">
+            </div>
+          </div>
+          <div id="cnn-frame-progress" style="height:4px;background:#e5e7eb;border-radius:2px;overflow:hidden;margin-bottom:12px;">
+            <div id="cnn-frame-progress-fill" style="height:100%;width:10%;background:linear-gradient(90deg,#667eea,#764ba2);border-radius:2px;transition:width 0.3s;"></div>
+          </div>
+          <div class="cnn-frame-box">
+            <canvas id="cnn-anim-canvas" width="800" height="420"></canvas>
+            <div id="cnn-frame-name" class="cnn-frame-name"></div>
+          </div>
+          <!-- Interactive kernel editor (shown on filter frames 2-7) -->
+          <div id="cnn-kernel-editor" class="kernel-editor" style="display:none;">
+            <div class="kernel-editor-label">Modifie le filtre ! Clique sur une cellule pour changer sa valeur :</div>
+            <div class="kernel-editor-row">
+              <div id="cnn-kernel-grid" class="kernel-grid"></div>
+              <button id="cnn-kernel-reset" class="btn btn-outline btn-sm" style="margin-left:12px;align-self:center;">Reinitialiser</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>IA pour Debutants — Demos interactives pour decouvrir le Machine Learning</p>
+</footer>
+
+<script src="js/draw-classify.js"></script>
+<script src="js/nn-playground.js"></script>
+<script src="js/cnn-explorer.js"></script>
+
+<script>
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-selected', 'false');
+    });
+    document.querySelectorAll('.tab-content').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+</script>
+
+</body>
+</html>
