@@ -1,0 +1,89 @@
+{
+  "layers": [
+    {
+      "type": "conv2d",
+      "in": 1,
+      "out": 8,
+      "kernel": 5,
+      "padding": 2,
+      "input_size": [
+        28,
+        28
+      ]
+    },
+    {
+      "type": "relu"
+    },
+    {
+      "type": "maxpool2d",
+      "kernel": 2,
+      "output_size": [
+        14,
+        14
+      ]
+    },
+    {
+      "type": "conv2d",
+      "in": 8,
+      "out": 16,
+      "kernel": 5,
+      "padding": 2,
+      "input_size": [
+        14,
+        14
+      ]
+    },
+    {
+      "type": "relu"
+    },
+    {
+      "type": "maxpool2d",
+      "kernel": 2,
+      "output_size": [
+        7,
+        7
+      ]
+    },
+    {
+      "type": "flatten",
+      "size": 784
+    },
+    {
+      "type": "dense",
+      "in": 784,
+      "out": 128
+    },
+    {
+      "type": "relu"
+    },
+    {
+      "type": "dense",
+      "in": 128,
+      "out": 10
+    },
+    {
+      "type": "softmax"
+    }
+  ],
+  "input_size": [
+    1,
+    28,
+    28
+  ],
+  "normalize": {
+    "mean": 0.1307,
+    "std": 0.3081
+  },
+  "classes": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9"
+  ]
+}
