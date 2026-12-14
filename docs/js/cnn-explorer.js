@@ -14,30 +14,13 @@
   // =========================================================================
   // Animation config
   // =========================================================================
-  var FRAME_NAMES = [
-    "Image d'entree",
-    "Separation RGB",
-    "Filtre: Bords Verticaux",
-    "Filtre: Bords Horizontaux",
-    "Filtre: Textures",
-    "Filtre: Coins",
-    "Filtre: Formes",
-    "Filtre: Patterns",
-    "Features profondes",
-    "Prediction Finale"
-  ];
-
-  var FRAME_DESCRIPTIONS = [
-    "L'image brute telle que l'IA la recoit : 224x224 pixels, 3 canaux (RGB).",
-    "Le CNN decompose l'image en 3 canaux de couleur : Rouge, Vert, Bleu.",
-    "Un filtre 3x3 glisse sur l'image pour detecter les bords verticaux.",
-    "Un autre filtre detecte les bords horizontaux — lignes couchees.",
-    "Ce filtre repere les textures et motifs diagonaux.",
-    "Detection des coins et des angles dans l'image.",
-    "Les formes plus complexes emergent en combinant les filtres precedents.",
-    "Le CNN combine tout pour trouver des patterns specifiques a chaque espece.",
-    "Apres des dizaines de couches, le CNN a extrait des features tres abstraites.",
-    "Toutes les features sont combinees pour donner la prediction finale."
+  var ANIM_PHASES = [
+    { key: 'input', desc: "L'image brute : 224x224 pixels. Chaque pixel = 3 nombres (R, G, B)." },
+    { key: 'rgb', desc: "Le CNN decompose l'image en 3 canaux de couleur." },
+    { key: 'conv', desc: "Un filtre 3x3 glisse sur l'image pour detecter des motifs." },
+    { key: 'pool', desc: "On reduit la taille en gardant le maximum de chaque zone 2x2." },
+    { key: 'features', desc: "Apres plusieurs couches, le CNN voit des concepts abstraits." },
+    { key: 'predict', desc: "Toutes les features sont combinees pour la prediction finale." }
   ];
 
   var KERNELS = [
@@ -76,8 +59,8 @@
     4: {
       icon: "🧠",
       title: "Etape 4 : Dans le cerveau du CNN",
-      text: "Un CNN traite l'image <strong>couche par couche</strong>. D'abord des lignes simples, puis des textures, des formes, et enfin des concepts complexes. Appuyez sur ▶ !",
-      hint: "Comparez l'etape 1 (image brute) et l'etape 10 (prediction). C'est le chemin que le CNN 'pense' !"
+      text: "Explorez comment un CNN traite l'image <strong>couche par couche</strong>. Cliquez sur les phases pour voir chaque etape : de l'image brute jusqu'a la prediction !",
+      hint: "Phase Convolution : appuyez sur ▶ pour voir le filtre glisser sur l'image en temps reel !"
     }
   };
 
@@ -93,9 +76,7 @@
   var grayscaleData = null;
   var classLayerHeatmaps = {};
   var selectedSpecies = null;
-
-  var autoplayInterval = null;
-  var autoplayActive = false;
+  var heatmapCache = {};
 
   var milestoneTimer = null;
   var firstSelectShown = false;
@@ -140,11 +121,6 @@
   var strengthVal      = $('cnn-overlay-val');
 
   var animCanvas       = $('cnn-anim-canvas');
-  var frameSlider      = $('cnn-frame-slider');
-  var frameLabel       = $('cnn-frame-label');
-  var frameName        = $('cnn-frame-name');
-  var autoplayBtn      = $('cnn-autoplay');
-  var progressFill     = $('cnn-frame-progress-fill');
 
   // Per-species canvases
   var clsCanvases = {
@@ -175,13 +151,6 @@
       Math.min(255, Math.max(0, Math.round(g * 255))),
       Math.min(255, Math.max(0, Math.round(b * 255)))
     ];
-  }
-
-  function viridis(t) {
-    var r = Math.round(255 * Math.min(1, Math.max(0, 0.267 + 0.004 * t * 255 + (t > 0.5 ? (t - 0.5) * 1.5 : 0))));
-    var g = Math.round(255 * Math.min(1, Math.max(0, t)));
-    var b = Math.round(255 * Math.min(1, Math.max(0, 0.33 + 0.33 * Math.sin(t * Math.PI))));
-    return [r, g, b];
   }
 
   // =========================================================================
@@ -274,7 +243,7 @@
   function goToStep(step) {
     step = Math.max(1, Math.min(4, step));
     currentStep = step;
-    stopAutoplay();
+    cancelAnim();
 
     var stepButtons = stepsBar.querySelectorAll('.step');
     for (var i = 0; i < stepButtons.length; i++) {
@@ -297,8 +266,7 @@
 
     if (currentStep === 3 && selectedImage) renderCanvases();
     if (currentStep === 4 && selectedImage) {
-      frameSlider.value = 0;
-      renderAnimFrame(0);
+      enterPhase(0);
     }
   }
 
@@ -372,35 +340,53 @@
     originalImgS3.src = DATA_ROOT + 'aliens/' + imgData.filename;
     buildPrediction(imgData, predictionDivS3);
 
-    // Load original + all (class × layer) heatmaps from class_layers
-    var cl = imgData.class_layers || {};
-    var promises = [loadImage(DATA_ROOT + 'aliens/' + imgData.filename)];
-    var loadOrder = [];
-
-    manifest.classes.forEach(function (cls) {
-      LAYER_NAMES.forEach(function (layer) {
-        var path = (cl[cls] && cl[cls][layer]) ? cl[cls][layer] : imgData.heatmap;
-        promises.push(loadImage(DATA_ROOT + path));
-        loadOrder.push({ cls: cls, layer: layer });
-      });
-    });
-
-    Promise.all(promises).then(function (imgs) {
-      originalImageData = getImageData224(imgs[0]);
-      grayscaleData = computeGrayscale(originalImageData);
-
-      classLayerHeatmaps = {};
-      for (var i = 0; i < loadOrder.length; i++) {
-        var entry = loadOrder[i];
-        if (!classLayerHeatmaps[entry.cls]) classLayerHeatmaps[entry.cls] = {};
-        classLayerHeatmaps[entry.cls][entry.layer] = grayscaleToFloat(imgs[1 + i]);
-      }
-
+    // Load original + all (class × layer) heatmaps (with cache)
+    var cacheKey = imgData.id;
+    if (heatmapCache[cacheKey]) {
+      var cached = heatmapCache[cacheKey];
+      originalImageData = cached.originalImageData;
+      grayscaleData = cached.grayscaleData;
+      classLayerHeatmaps = cached.classLayerHeatmaps;
       selectedSpecies = imgData.predicted;
       activateSpeciesButton(selectedSpecies);
       renderCanvases();
-      if (currentStep === 4) renderAnimFrame(parseInt(frameSlider.value, 10));
-    });
+      if (currentStep === 4) enterPhase(animPhase);
+    } else {
+      var cl = imgData.class_layers || {};
+      var promises = [loadImage(DATA_ROOT + 'aliens/' + imgData.filename)];
+      var loadOrder = [];
+
+      manifest.classes.forEach(function (cls) {
+        LAYER_NAMES.forEach(function (layer) {
+          var path = (cl[cls] && cl[cls][layer]) ? cl[cls][layer] : imgData.heatmap;
+          promises.push(loadImage(DATA_ROOT + path));
+          loadOrder.push({ cls: cls, layer: layer });
+        });
+      });
+
+      Promise.all(promises).then(function (imgs) {
+        originalImageData = getImageData224(imgs[0]);
+        grayscaleData = computeGrayscale(originalImageData);
+
+        classLayerHeatmaps = {};
+        for (var i = 0; i < loadOrder.length; i++) {
+          var entry = loadOrder[i];
+          if (!classLayerHeatmaps[entry.cls]) classLayerHeatmaps[entry.cls] = {};
+          classLayerHeatmaps[entry.cls][entry.layer] = grayscaleToFloat(imgs[1 + i]);
+        }
+
+        heatmapCache[cacheKey] = {
+          originalImageData: originalImageData,
+          grayscaleData: grayscaleData,
+          classLayerHeatmaps: classLayerHeatmaps
+        };
+
+        selectedSpecies = imgData.predicted;
+        activateSpeciesButton(selectedSpecies);
+        renderCanvases();
+        if (currentStep === 4) enterPhase(animPhase);
+      });
+    }
 
     if (currentStep === 1) {
       goToStep(2);
@@ -408,8 +394,7 @@
       if (currentStep < 4) navNext.style.display = '';
       if (currentStep === 3) renderCanvases();
       if (currentStep === 4) {
-        frameSlider.value = 0;
-        renderAnimFrame(0);
+        enterPhase(0);
       }
     }
   }
@@ -563,86 +548,92 @@
     });
   });
 
+
   // =========================================================================
-  // Step 4: Browser-rendered animation + Interactive kernel editor
+  // Step 4: Animated CNN Explorer
   // =========================================================================
+  var phaseBar = $('cnn-phase-bar');
+  var phaseDesc = $('cnn-phase-desc');
+  var convControls = $('cnn-conv-controls');
+  var convPlayBtn = $('cnn-conv-play');
+  var convSpeedInput = $('cnn-conv-speed');
+
   var kernelEditor = $('cnn-kernel-editor');
   var kernelGrid = $('cnn-kernel-grid');
   var kernelResetBtn = $('cnn-kernel-reset');
   var customKernel = null;
-  var currentFilterIdx = -1;
+  var currentFilterIdx = 0;
   var KERNEL_VALUES = [-2, -1, 0, 1, 2];
 
-  function buildKernelGrid(filterIdx) {
-    if (!kernelGrid) return;
-    var kernel = KERNELS[filterIdx];
-    customKernel = kernel.data.map(function (row) { return row.slice(); });
-    kernelGrid.innerHTML = '';
-    for (var r = 0; r < 3; r++) {
-      for (var c = 0; c < 3; c++) {
-        var cell = document.createElement('button');
-        cell.className = 'kernel-cell';
-        cell.dataset.r = r;
-        cell.dataset.c = c;
-        updateCellStyle(cell, customKernel[r][c], kernel.color);
-        cell.addEventListener('click', (function (row, col) {
-          return function () {
-            var val = customKernel[row][col];
-            var nextIdx = (KERNEL_VALUES.indexOf(val) + 1) % KERNEL_VALUES.length;
-            customKernel[row][col] = KERNEL_VALUES[nextIdx];
-            updateCellStyle(this, customKernel[row][col], kernel.color);
-            renderAnimFrame(currentFilterIdx + 2);
-          };
-        })(r, c));
-        kernelGrid.appendChild(cell);
+  var animPhase = 0;
+  var animRafId = null;
+  var animT = 0;
+  var animStartTime = 0;
+
+  var CONV_GRID = 10;
+  var CONV_STEP = Math.floor(224 / CONV_GRID);
+  var CONV_TOTAL = CONV_GRID * CONV_GRID;
+  var CONV_SPEEDS = [40, 20, 10, 5, 0];
+
+  var convDone = 0;
+  var convRunning = false;
+  var convLastTime = 0;
+  var convAccum = 0;
+  var convOutputCells = null;
+
+  var ARCH = [
+    { label: 'Image', color: '#3b82f6', phases: [0, 1] },
+    { label: 'Conv1', color: '#8b5cf6', phases: [2] },
+    { label: 'Pool', color: '#06b6d4', phases: [3] },
+    { label: 'Conv2', color: '#8b5cf6', phases: [2] },
+    { label: 'Pool', color: '#06b6d4', phases: [3] },
+    { label: 'Conv3', color: '#ec4899', phases: [2, 4] },
+    { label: 'Pool', color: '#06b6d4', phases: [3] },
+    { label: 'Dense', color: '#f59e0b', phases: [5] },
+    { label: 'Sortie', color: '#22c55e', phases: [5] }
+  ];
+
+  function drawArchBar(ctx, W, barY, activePhase) {
+    ctx.fillStyle = '#f9fafb';
+    ctx.fillRect(0, barY, W, 55);
+    ctx.strokeStyle = '#e5e7eb';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, barY);
+    ctx.lineTo(W, barY);
+    ctx.stroke();
+
+    var n = ARCH.length;
+    var bw = 58, gap = 10;
+    var totalW = n * bw + (n - 1) * gap;
+    var sx = (W - totalW) / 2;
+
+    for (var i = 0; i < n; i++) {
+      var a = ARCH[i];
+      var x = sx + i * (bw + gap);
+      var active = a.phases.indexOf(activePhase) >= 0;
+      var past = false;
+      for (var p = 0; p < a.phases.length; p++) {
+        if (a.phases[p] < activePhase) past = true;
+      }
+
+      ctx.fillStyle = (active || past) ? a.color + '25' : '#f3f4f6';
+      ctx.strokeStyle = active ? a.color : (past ? a.color + '80' : '#d1d5db');
+      ctx.lineWidth = active ? 2.5 : 1;
+      ctx.fillRect(x, barY + 10, bw, 24);
+      ctx.strokeRect(x, barY + 10, bw, 24);
+
+      ctx.fillStyle = active ? a.color : (past ? a.color : '#9ca3af');
+      ctx.font = (active ? 'bold ' : '') + '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(a.label, x + bw / 2, barY + 26);
+
+      if (i < n - 1) {
+        ctx.fillStyle = (past || active) ? '#9ca3af' : '#d1d5db';
+        ctx.font = '14px sans-serif';
+        ctx.fillText('→', x + bw + gap / 2, barY + 26);
       }
     }
-  }
-
-  function updateCellStyle(cell, val, accentColor) {
-    cell.textContent = val;
-    var norm = (val + 2) / 4;
-    var red = Math.round(norm * 220);
-    var blue = Math.round((1 - norm) * 220);
-    cell.style.background = 'rgb(' + red + ',100,' + blue + ')';
-    cell.style.color = norm > 0.5 ? '#000' : '#fff';
-    cell.style.borderColor = accentColor || '#667eea';
-  }
-
-  if (kernelResetBtn) {
-    kernelResetBtn.addEventListener('click', function () {
-      if (currentFilterIdx >= 0 && currentFilterIdx < KERNELS.length) {
-        buildKernelGrid(currentFilterIdx);
-        renderAnimFrame(currentFilterIdx + 2);
-      }
-    });
-  }
-
-  function renderAnimFrame(idx) {
-    if (!selectedImage || !originalImageData) return;
-    var ctx = animCanvas.getContext('2d');
-    var W = animCanvas.width, H = animCanvas.height;
-
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, W, H);
-
-    frameLabel.textContent = (idx + 1) + ' / 10';
-    if (progressFill) progressFill.style.width = ((idx + 1) / 10 * 100) + '%';
-    frameName.innerHTML = '<strong>' + FRAME_NAMES[idx] + '</strong><br><span style="font-weight:400;color:#6b7280;font-size:0.85em;">' + FRAME_DESCRIPTIONS[idx] + '</span>';
-
-    var isFilter = idx >= 2 && idx <= 7;
-    if (kernelEditor) kernelEditor.style.display = isFilter ? '' : 'none';
-
-    if (idx === 0) renderFrame_Input(ctx, W, H);
-    else if (idx === 1) renderFrame_RGB(ctx, W, H);
-    else if (isFilter) {
-      var fi = idx - 2;
-      if (fi !== currentFilterIdx) { currentFilterIdx = fi; buildKernelGrid(fi); }
-      renderFrame_Filter(ctx, W, H, fi);
-    }
-    else if (idx === 8) renderFrame_Features(ctx, W, H);
-    else if (idx === 9) renderFrame_Prediction(ctx, W, H);
   }
 
   function drawImageOnCanvas(ctx, x, y, size) {
@@ -657,6 +648,482 @@
     ctx.font = (fontSize || 13) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(text, x, y);
+  }
+
+  function cancelAnim() {
+    if (animRafId) { cancelAnimationFrame(animRafId); animRafId = null; }
+    convRunning = false;
+  }
+
+  function enterPhase(phase) {
+    cancelAnim();
+    animPhase = phase;
+    animT = 0;
+    animStartTime = 0;
+    convDone = 0;
+    convRunning = false;
+    convOutputCells = [];
+
+    if (phaseBar) {
+      var btns = phaseBar.querySelectorAll('.cnn-phase-btn');
+      for (var i = 0; i < btns.length; i++) {
+        if (i === phase) {
+          btns[i].classList.add('btn-primary');
+          btns[i].classList.remove('btn-outline');
+        } else {
+          btns[i].classList.remove('btn-primary');
+          btns[i].classList.add('btn-outline');
+        }
+      }
+    }
+
+    if (convControls) convControls.style.display = phase === 2 ? '' : 'none';
+    if (kernelEditor) kernelEditor.style.display = phase === 2 ? '' : 'none';
+    if (convPlayBtn) convPlayBtn.textContent = '▶';
+
+    if (phaseDesc) phaseDesc.textContent = ANIM_PHASES[phase].desc;
+
+    if (phase === 2) {
+      buildKernelGrid(currentFilterIdx);
+      computeAllConvCells();
+      drawConvFrame();
+    } else {
+      startPhaseAnim();
+    }
+  }
+
+  function startPhaseAnim() {
+    animStartTime = performance.now();
+    var durations = [2500, 3000, 0, 2500, 2000, 2500];
+    var dur = durations[animPhase] || 2000;
+
+    function tick(ts) {
+      if (animStartTime === 0) animStartTime = ts;
+      animT = Math.min(1, (ts - animStartTime) / dur);
+      drawPhase();
+      if (animT < 1) animRafId = requestAnimationFrame(tick);
+    }
+    animRafId = requestAnimationFrame(tick);
+  }
+
+  function drawPhase() {
+    if (!selectedImage || !originalImageData) return;
+    var ctx = animCanvas.getContext('2d');
+    var W = animCanvas.width, H = animCanvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    var cH = H - 60;
+    drawArchBar(ctx, W, cH + 5, animPhase);
+
+    switch (animPhase) {
+      case 0: drawPhase_Input(ctx, W, cH); break;
+      case 1: drawPhase_RGB(ctx, W, cH); break;
+      case 3: drawPhase_Pool(ctx, W, cH); break;
+      case 4: drawPhase_Features(ctx, W, cH); break;
+      case 5: drawPhase_Predict(ctx, W, cH); break;
+    }
+  }
+
+  // ---- Phase 0: Input ----
+  function drawPhase_Input(ctx, W, H) {
+    var size = Math.min(H - 60, 240);
+    var imgX = 25;
+    drawImageOnCanvas(ctx, imgX, 25, size);
+    ctx.strokeStyle = '#667eea';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(imgX - 2, 23, size + 4, size + 4);
+    drawLabel(ctx, '224 × 224 pixels', imgX + size / 2, size + 45, '#667eea', 14);
+
+    var zoomX = imgX + size + 50;
+    var zoomY = 25;
+    var patchN = 6;
+    var cellSz = Math.min(36, (W - zoomX - 20) / patchN);
+    var patchStart = 109;
+    var origPx = originalImageData.data;
+
+    var pxPerCell = size / 224;
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(imgX + patchStart * pxPerCell, 25 + patchStart * pxPerCell, patchN * pxPerCell, patchN * pxPerCell);
+    ctx.setLineDash([]);
+
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(imgX + (patchStart + patchN) * pxPerCell, 25 + patchStart * pxPerCell);
+    ctx.lineTo(zoomX, zoomY);
+    ctx.stroke();
+
+    var fadeIn = Math.min(1, animT * 3);
+    ctx.globalAlpha = fadeIn;
+    drawLabel(ctx, 'Zoom : chaque case = 1 pixel', zoomX + patchN * cellSz / 2, zoomY - 10, '#f59e0b', 13);
+
+    for (var r = 0; r < patchN; r++) {
+      for (var c = 0; c < patchN; c++) {
+        var px = ((patchStart + r) * 224 + (patchStart + c)) * 4;
+        var red = origPx[px], green = origPx[px + 1], blue = origPx[px + 2];
+        var cx = zoomX + c * cellSz, cy = zoomY + r * cellSz;
+
+        ctx.fillStyle = 'rgb(' + red + ',' + green + ',' + blue + ')';
+        ctx.fillRect(cx, cy, cellSz - 1, cellSz - 1);
+        ctx.strokeStyle = '#d1d5db';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cx, cy, cellSz - 1, cellSz - 1);
+
+        var bright = red * 0.299 + green * 0.587 + blue * 0.114;
+        ctx.fillStyle = bright > 128 ? '#000' : '#fff';
+        ctx.font = '8px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(red + ',' + green, cx + cellSz / 2, cy + cellSz / 2 - 2);
+        ctx.fillText(String(blue), cx + cellSz / 2, cy + cellSz / 2 + 8);
+      }
+    }
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(zoomX - 1, zoomY - 1, patchN * cellSz + 1, patchN * cellSz + 1);
+    ctx.globalAlpha = 1;
+
+    var bottomY = Math.max(zoomY + patchN * cellSz + 25, size + 65);
+    drawLabel(ctx, "Pour l'IA, une image = une grille de nombres (0-255)", W / 2, bottomY, '#374151', 14);
+    drawLabel(ctx, '= ' + (224 * 224 * 3).toLocaleString() + ' valeurs au total (R, G, B par pixel)', W / 2, bottomY + 20, '#6b7280', 12);
+  }
+
+  // ---- Phase 1: RGB Split (animated) ----
+  function drawPhase_RGB(ctx, W, H) {
+    var cSize = Math.min(140, (W - 100) / 3);
+    var gap = 20;
+    var totalW = cSize * 3 + gap * 2;
+    var centerX = W / 2;
+    var y = 25;
+    var origPx = originalImageData.data;
+
+    var t = animT < 0.3 ? 0 : Math.min(1, (animT - 0.3) / 0.5);
+    t = t * t * (3 - 2 * t);
+
+    var channels = [
+      { label: 'Rouge (R)', color: '#ef4444' },
+      { label: 'Vert (G)', color: '#22c55e' },
+      { label: 'Bleu (B)', color: '#3b82f6' }
+    ];
+
+    for (var ch = 0; ch < 3; ch++) {
+      var targetX = centerX - totalW / 2 + ch * (cSize + gap);
+      var startX = centerX - cSize / 2;
+      var cx = startX + (targetX - startX) * t;
+
+      var cCanvas = document.createElement('canvas');
+      cCanvas.width = 224; cCanvas.height = 224;
+      var cCtx = cCanvas.getContext('2d');
+      var chData = cCtx.createImageData(224, 224);
+      var d = chData.data;
+      for (var i = 0; i < 224 * 224; i++) {
+        var px = i * 4;
+        d[px] = ch === 0 ? origPx[px] : 0;
+        d[px + 1] = ch === 1 ? origPx[px + 1] : 0;
+        d[px + 2] = ch === 2 ? origPx[px + 2] : 0;
+        d[px + 3] = 255;
+      }
+      cCtx.putImageData(chData, 0, 0);
+
+      ctx.globalAlpha = 0.3 + 0.7 * t;
+      ctx.drawImage(cCanvas, cx, y, cSize, cSize);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = channels[ch].color;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(cx - 1, y - 1, cSize + 2, cSize + 2);
+
+      if (t > 0.5) {
+        ctx.globalAlpha = (t - 0.5) * 2;
+        drawLabel(ctx, channels[ch].label, cx + cSize / 2, y + cSize + 18, channels[ch].color, 13);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    if (t > 0) {
+      ctx.globalAlpha = t;
+      var smallSize = 65;
+      drawImageOnCanvas(ctx, 10, H - smallSize - 20, smallSize);
+      drawLabel(ctx, 'Original', 10 + smallSize / 2, H - 12, '#6b7280', 11);
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '22px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('→', 10 + smallSize + 18, H - smallSize / 2 - 5);
+      ctx.globalAlpha = 1;
+    }
+
+    var descY = y + cSize + 50;
+    drawLabel(ctx, 'Chaque canal capture un aspect de la couleur', W / 2, descY, '#6b7280', 13);
+  }
+
+  // ---- Phase 2: Convolution (animated kernel sliding) ----
+
+  function getActiveKernel() {
+    if (customKernel && currentFilterIdx >= 0) return customKernel;
+    return KERNELS[currentFilterIdx].data;
+  }
+
+  function prepareConvOutput() {
+    convDone = 0;
+    convOutputCells = [];
+    convAccum = 0;
+    convLastTime = 0;
+  }
+
+  function computeConvCellRGB(row, col) {
+    if (!originalImageData) return [0, 0, 0];
+    var kernel = getActiveKernel();
+    var iy = row * CONV_STEP + 1;
+    var ix = col * CONV_STEP + 1;
+    if (iy <= 0 || ix <= 0 || iy >= 223 || ix >= 223) return [0, 0, 0];
+    var origPx = originalImageData.data;
+    var rgb = [0, 0, 0];
+    for (var ch = 0; ch < 3; ch++) {
+      var sum = 0;
+      for (var kr = -1; kr <= 1; kr++) {
+        for (var kc = -1; kc <= 1; kc++) {
+          sum += origPx[((iy + kr) * 224 + (ix + kc)) * 4 + ch] * kernel[kr + 1][kc + 1];
+        }
+      }
+      rgb[ch] = sum;
+    }
+    return rgb;
+  }
+
+  function computeAllConvCells() {
+    convOutputCells = [];
+    for (var i = 0; i < CONV_TOTAL; i++) {
+      var row = Math.floor(i / CONV_GRID);
+      var col = i % CONV_GRID;
+      convOutputCells.push({ row: row, col: col, rgb: computeConvCellRGB(row, col) });
+    }
+    convDone = CONV_TOTAL;
+  }
+
+  function startConvAnim() {
+    if (convRunning) {
+      convRunning = false;
+      if (convPlayBtn) convPlayBtn.textContent = '▶';
+      return;
+    }
+    prepareConvOutput();
+    convRunning = true;
+    convLastTime = 0;
+    convAccum = 0;
+    if (convPlayBtn) convPlayBtn.textContent = '⏸';
+    animRafId = requestAnimationFrame(convAnimTick);
+  }
+
+  function convAnimTick(ts) {
+    if (!convRunning) return;
+    var speed = convSpeedInput ? parseInt(convSpeedInput.value, 10) : 2;
+    var msPerStep = CONV_SPEEDS[speed - 1];
+
+    if (msPerStep === 0) {
+      while (convDone < CONV_TOTAL) advanceConvStep();
+      convRunning = false;
+      if (convPlayBtn) convPlayBtn.textContent = '↻';
+      drawConvFrame();
+      return;
+    }
+
+    if (convLastTime === 0) convLastTime = ts;
+    var dt = ts - convLastTime;
+    convLastTime = ts;
+    convAccum += dt;
+
+    var advanced = false;
+    while (convAccum >= msPerStep && convDone < CONV_TOTAL) {
+      convAccum -= msPerStep;
+      advanceConvStep();
+      advanced = true;
+    }
+
+    if (advanced) drawConvFrame();
+
+    if (convDone < CONV_TOTAL) {
+      animRafId = requestAnimationFrame(convAnimTick);
+    } else {
+      convRunning = false;
+      if (convPlayBtn) convPlayBtn.textContent = '↻';
+      drawConvFrame();
+    }
+  }
+
+  function advanceConvStep() {
+    var row = Math.floor(convDone / CONV_GRID);
+    var col = convDone % CONV_GRID;
+    convOutputCells.push({ row: row, col: col, rgb: computeConvCellRGB(row, col) });
+    convDone++;
+  }
+
+  function drawConvFrame() {
+    if (!selectedImage || !originalImageData) return;
+    var ctx = animCanvas.getContext('2d');
+    var W = animCanvas.width, H = animCanvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    var cH = H - 60;
+    drawArchBar(ctx, W, cH + 5, 2);
+
+    var kernel = KERNELS[currentFilterIdx];
+    var activeK = getActiveKernel();
+    var imgSize = Math.min(170, cH - 70);
+    var imgX = 15, imgY = 20;
+
+    // Input image with scanning box
+    drawImageOnCanvas(ctx, imgX, imgY, imgSize);
+    ctx.strokeStyle = kernel.color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(imgX - 1, imgY - 1, imgSize + 2, imgSize + 2);
+    drawLabel(ctx, 'Entree', imgX + imgSize / 2, imgY + imgSize + 16, '#6b7280', 12);
+
+    if (convDone > 0 && convDone < CONV_TOTAL) {
+      var curRow = Math.floor((convDone - 1) / CONV_GRID);
+      var curCol = (convDone - 1) % CONV_GRID;
+      var scale = imgSize / 224;
+      var bx = imgX + curCol * CONV_STEP * scale;
+      var by = imgY + curRow * CONV_STEP * scale;
+      var bSize = CONV_STEP * scale;
+
+      ctx.save();
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bx, by, bSize, bSize);
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
+      ctx.fillRect(imgX, by, imgSize, bSize);
+    }
+
+    // Center: Kernel grid
+    var kCellSize = 28;
+    var kx = imgX + imgSize + 25;
+    var ky = imgY + (imgSize - kCellSize * 3) / 2 - 10;
+
+    drawLabel(ctx, kernel.name, kx + kCellSize * 1.5, ky - 8, kernel.color, 14);
+    drawKernelGrid(ctx, activeK, kx, ky + 5, kCellSize, kernel.color);
+
+    var arrowX = kx + kCellSize * 3 + 12;
+    ctx.fillStyle = '#6b7280';
+    ctx.font = '22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('⊗ →', arrowX + 15, ky + kCellSize * 1.5 + 5);
+
+    // Right: Output grid
+    var outX = arrowX + 50;
+    var outSize = imgSize;
+    var outCellSize = outSize / CONV_GRID;
+    var outY = imgY;
+
+    ctx.fillStyle = '#f9fafb';
+    ctx.fillRect(outX, outY, outSize, outSize);
+    ctx.strokeStyle = '#e5e7eb';
+    ctx.lineWidth = 0.5;
+    for (var r = 0; r <= CONV_GRID; r++) {
+      ctx.beginPath();
+      ctx.moveTo(outX, outY + r * outCellSize);
+      ctx.lineTo(outX + outSize, outY + r * outCellSize);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(outX + r * outCellSize, outY);
+      ctx.lineTo(outX + r * outCellSize, outY + outSize);
+      ctx.stroke();
+    }
+
+    if (convOutputCells && convOutputCells.length > 0) {
+      var mins = [Infinity, Infinity, Infinity];
+      var maxs = [-Infinity, -Infinity, -Infinity];
+      for (var i = 0; i < convOutputCells.length; i++) {
+        for (var ch = 0; ch < 3; ch++) {
+          if (convOutputCells[i].rgb[ch] < mins[ch]) mins[ch] = convOutputCells[i].rgb[ch];
+          if (convOutputCells[i].rgb[ch] > maxs[ch]) maxs[ch] = convOutputCells[i].rgb[ch];
+        }
+      }
+      var ranges = [maxs[0] - mins[0] || 1, maxs[1] - mins[1] || 1, maxs[2] - mins[2] || 1];
+
+      for (var i = 0; i < convOutputCells.length; i++) {
+        var cell = convOutputCells[i];
+        var cr = Math.round(((cell.rgb[0] - mins[0]) / ranges[0]) * 255);
+        var cg = Math.round(((cell.rgb[1] - mins[1]) / ranges[1]) * 255);
+        var cb = Math.round(((cell.rgb[2] - mins[2]) / ranges[2]) * 255);
+        var ox = outX + cell.col * outCellSize;
+        var oy = outY + cell.row * outCellSize;
+        ctx.fillStyle = 'rgb(' + cr + ',' + cg + ',' + cb + ')';
+        ctx.fillRect(ox + 0.5, oy + 0.5, outCellSize - 1, outCellSize - 1);
+
+        if (i === convOutputCells.length - 1 && convDone < CONV_TOTAL) {
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ox, oy, outCellSize, outCellSize);
+        }
+      }
+    }
+
+    ctx.strokeStyle = kernel.color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(outX - 1, outY - 1, outSize + 2, outSize + 2);
+    drawLabel(ctx, 'Feature Map', outX + outSize / 2, outY + outSize + 16, kernel.color, 12);
+
+    // Full-resolution preview when done
+    if (convDone >= CONV_TOTAL) {
+      var prevX = outX + outSize + 15;
+      var prevSize = Math.min(130, W - prevX - 10);
+      if (prevSize > 60) {
+        var fullResult = renderFilterResultRGB(originalImageData, activeK, 224, 224);
+        ctx.drawImage(fullResult, prevX, outY + 10, prevSize, prevSize);
+        ctx.strokeStyle = kernel.color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(prevX - 1, outY + 9, prevSize + 2, prevSize + 2);
+        drawLabel(ctx, 'Resultat 224x224', prevX + prevSize / 2, outY + prevSize + 28, kernel.color, 11);
+      }
+
+      var msgY = imgY + imgSize + 35;
+      ctx.fillStyle = '#059669';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('✅ Ce filtre detecte : ' + kernel.name.toLowerCase(), W / 2, msgY);
+    }
+
+    // Progress counter
+    if (convDone > 0 && convDone < CONV_TOTAL) {
+      drawLabel(ctx, convDone + ' / ' + CONV_TOTAL + ' positions', outX + outSize / 2, outY + outSize + 32, '#9ca3af', 11);
+    }
+
+    // Math detail: show R channel computation as example
+    if (convDone > 0 && convDone <= CONV_TOTAL) {
+      var last = convOutputCells[convOutputCells.length - 1];
+      var iy = last.row * CONV_STEP + 1;
+      var ix = last.col * CONV_STEP + 1;
+      if (iy > 0 && ix > 0 && iy < 223 && ix < 223) {
+        var mathY = imgY + imgSize + 50;
+        var origPx = originalImageData.data;
+        var chLabels = ['R', 'G', 'B'];
+        var chColors = ['#ef4444', '#22c55e', '#3b82f6'];
+        for (var mch = 0; mch < 3; mch++) {
+          var terms = [];
+          var sum = 0;
+          for (var kr = 0; kr < 3; kr++) {
+            for (var kc = 0; kc < 3; kc++) {
+              var pv = origPx[((iy + kr - 1) * 224 + (ix + kc - 1)) * 4 + mch];
+              var kv = activeK[kr][kc];
+              if (kr === 0 && kc < 2) terms.push(pv + '×' + kv);
+              sum += pv * kv;
+            }
+          }
+          ctx.font = '10px monospace';
+          ctx.textAlign = 'left';
+          ctx.fillStyle = chColors[mch];
+          ctx.fillText(chLabels[mch] + ': ' + terms.join('+') + '+... = ' + Math.round(sum), 15, mathY + mch * 14);
+        }
+      }
+    }
   }
 
   function drawKernelGrid(ctx, kernel, x, y, cellSize, color) {
@@ -680,165 +1147,200 @@
     ctx.strokeRect(x - 1, y - 1, cellSize * 3 + 2, cellSize * 3 + 2);
   }
 
-  function renderFilterResult(gray, kernel, w, h) {
-    var filtered = applyKernel3x3(gray, w, h, kernel);
-    var min = Infinity, max = -Infinity;
-    for (var i = 0; i < filtered.length; i++) {
-      if (filtered[i] < min) min = filtered[i];
-      if (filtered[i] > max) max = filtered[i];
+  function renderFilterResultRGB(imageData, kernel, w, h) {
+    var origPx = imageData.data;
+    var channels = [];
+    for (var ch = 0; ch < 3; ch++) {
+      var arr = new Float32Array(w * h);
+      for (var y = 1; y < h - 1; y++) {
+        for (var x = 1; x < w - 1; x++) {
+          var sum = 0;
+          for (var ky = -1; ky <= 1; ky++) {
+            for (var kx = -1; kx <= 1; kx++) {
+              sum += origPx[((y + ky) * w + (x + kx)) * 4 + ch] * kernel[ky + 1][kx + 1];
+            }
+          }
+          arr[y * w + x] = sum;
+        }
+      }
+      channels.push(arr);
     }
-    var range = max - min || 1;
+
     var c = document.createElement('canvas');
     c.width = w; c.height = h;
-    var ctx = c.getContext('2d');
-    var imgData = ctx.createImageData(w, h);
-    var d = imgData.data;
-    for (var i = 0; i < filtered.length; i++) {
-      var v = Math.round(((filtered[i] - min) / range) * 255);
-      d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v; d[i * 4 + 3] = 255;
+    var cCtx = c.getContext('2d');
+    var out = cCtx.createImageData(w, h);
+    var d = out.data;
+    for (var ch = 0; ch < 3; ch++) {
+      var min = Infinity, max = -Infinity;
+      for (var i = 0; i < w * h; i++) {
+        if (channels[ch][i] < min) min = channels[ch][i];
+        if (channels[ch][i] > max) max = channels[ch][i];
+      }
+      var range = max - min || 1;
+      for (var i = 0; i < w * h; i++) {
+        d[i * 4 + ch] = Math.round(((channels[ch][i] - min) / range) * 255);
+      }
     }
-    ctx.putImageData(imgData, 0, 0);
+    for (var i = 0; i < w * h; i++) d[i * 4 + 3] = 255;
+    cCtx.putImageData(out, 0, 0);
     return c;
   }
 
-  // Frame 0: Input image
-  function renderFrame_Input(ctx, W, H) {
-    var size = Math.min(H - 80, 300);
-    var imgX = (W - size) / 2;
-    drawImageOnCanvas(ctx, imgX, 30, size);
-    ctx.strokeStyle = '#667eea';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(imgX - 2, 28, size + 4, size + 4);
-    drawLabel(ctx, '224 x 224 pixels  —  3 canaux (R, G, B)', W / 2, size + 60, '#667eea', 15);
-
-    ctx.fillStyle = '#f3f4f6';
-    ctx.fillRect(imgX, size + 75, size, 30);
-    ctx.strokeStyle = '#667eea';
-    ctx.strokeRect(imgX, size + 75, size, 30);
-    drawLabel(ctx, '= ' + (224*224*3).toLocaleString() + ' valeurs numeriques', W / 2, size + 95, '#374151', 13);
+  function buildKernelGrid(filterIdx) {
+    if (!kernelGrid) return;
+    var kernel = KERNELS[filterIdx];
+    customKernel = kernel.data.map(function (row) { return row.slice(); });
+    kernelGrid.innerHTML = '';
+    for (var r = 0; r < 3; r++) {
+      for (var c = 0; c < 3; c++) {
+        var cell = document.createElement('button');
+        cell.className = 'kernel-cell';
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+        updateCellStyle(cell, customKernel[r][c], kernel.color);
+        cell.addEventListener('click', (function (row, col) {
+          return function () {
+            var val = customKernel[row][col];
+            var nextIdx = (KERNEL_VALUES.indexOf(val) + 1) % KERNEL_VALUES.length;
+            customKernel[row][col] = KERNEL_VALUES[nextIdx];
+            updateCellStyle(this, customKernel[row][col], kernel.color);
+            computeAllConvCells();
+            drawConvFrame();
+          };
+        })(r, c));
+        kernelGrid.appendChild(cell);
+      }
+    }
   }
 
-  // Frame 1: RGB split
-  function renderFrame_RGB(ctx, W, H) {
-    var cSize = Math.min(130, (W - 80) / 3);
-    var gap = 15;
-    var totalW = cSize * 3 + gap * 2;
-    var startX = (W - totalW) / 2;
-    var y = 30;
+  function updateCellStyle(cell, val, accentColor) {
+    cell.textContent = val;
+    var norm = (val + 2) / 4;
+    var red = Math.round(norm * 220);
+    var blue = Math.round((1 - norm) * 220);
+    cell.style.background = 'rgb(' + red + ',100,' + blue + ')';
+    cell.style.color = norm > 0.5 ? '#000' : '#fff';
+    cell.style.borderColor = accentColor || '#667eea';
+  }
+
+  if (kernelResetBtn) {
+    kernelResetBtn.addEventListener('click', function () {
+      if (currentFilterIdx >= 0 && currentFilterIdx < KERNELS.length) {
+        buildKernelGrid(currentFilterIdx);
+        computeAllConvCells();
+        drawConvFrame();
+      }
+    });
+  }
+
+  // ---- Phase 3: Pooling ----
+  function drawPhase_Pool(ctx, W, H) {
+    drawLabel(ctx, 'Max Pooling : on garde le maximum de chaque zone 2×2', W / 2, 22, '#374151', 15);
 
     var origPx = originalImageData.data;
-    var channels = [
-      { label: 'Rouge (R)', color: '#ef4444' },
-      { label: 'Vert (G)', color: '#22c55e' },
-      { label: 'Bleu (B)', color: '#3b82f6' }
-    ];
-
-    for (var ch = 0; ch < 3; ch++) {
-      var cx = startX + ch * (cSize + gap);
-      var cCanvas = document.createElement('canvas');
-      cCanvas.width = 224; cCanvas.height = 224;
-      var cCtx = cCanvas.getContext('2d');
-      var chData = cCtx.createImageData(224, 224);
-      var d = chData.data;
-      for (var i = 0; i < 224 * 224; i++) {
-        var px = i * 4;
-        d[px] = ch === 0 ? origPx[px] : 0;
-        d[px + 1] = ch === 1 ? origPx[px + 1] : 0;
-        d[px + 2] = ch === 2 ? origPx[px + 2] : 0;
-        d[px + 3] = 255;
+    var sampleVals = [];
+    for (var r = 0; r < 4; r++) {
+      var row = [];
+      for (var c = 0; c < 4; c++) {
+        var idx = ((100 + r * 10) * 224 + (100 + c * 10)) * 4;
+        row.push(Math.round(0.299 * origPx[idx] + 0.587 * origPx[idx + 1] + 0.114 * origPx[idx + 2]));
       }
-      cCtx.putImageData(chData, 0, 0);
-
-      ctx.drawImage(cCanvas, cx, y, cSize, cSize);
-      ctx.strokeStyle = channels[ch].color;
-      ctx.lineWidth = 3;
-      ctx.strokeRect(cx - 1, y - 1, cSize + 2, cSize + 2);
-      drawLabel(ctx, channels[ch].label, cx + cSize / 2, y + cSize + 18, channels[ch].color, 13);
+      sampleVals.push(row);
     }
 
-    // Small original on the side
-    var smallSize = 70;
-    drawImageOnCanvas(ctx, 10, H - smallSize - 50, smallSize);
-    drawLabel(ctx, 'Original', 10 + smallSize / 2, H - 42, '#6b7280', 11);
+    var cellSize = 55;
+    var inputX = 80;
+    var inputY = 50;
+    var poolColors = ['#dbeafe', '#fef3c7', '#dcfce7', '#fce7f3'];
 
-    // Arrow
-    ctx.fillStyle = '#6b7280';
-    ctx.font = '24px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('→', 10 + smallSize + 20, H - smallSize / 2 - 35);
+    var t1 = Math.min(1, animT * 3);
+    var t2 = Math.min(1, Math.max(0, animT - 0.3) * 3);
+    var t3 = Math.min(1, Math.max(0, animT - 0.6) * 3);
 
-    drawLabel(ctx, 'Chaque canal capture un aspect de la couleur', W / 2, y + cSize + 50, '#6b7280', 13);
-  }
+    ctx.globalAlpha = t1;
+    drawLabel(ctx, 'Avant (4×4)', inputX + cellSize * 2, inputY - 8, '#3b82f6', 13);
+    for (var r = 0; r < 4; r++) {
+      for (var c = 0; c < 4; c++) {
+        var cx = inputX + c * cellSize, cy = inputY + r * cellSize;
+        var bi = Math.floor(r / 2) * 2 + Math.floor(c / 2);
+        ctx.fillStyle = poolColors[bi];
+        ctx.fillRect(cx, cy, cellSize - 2, cellSize - 2);
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cx, cy, cellSize - 2, cellSize - 2);
+        ctx.fillStyle = '#374151';
+        ctx.font = 'bold 16px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(sampleVals[r][c]), cx + cellSize / 2, cy + cellSize / 2 + 6);
+      }
+    }
+    for (var br = 0; br < 2; br++) {
+      for (var bc = 0; bc < 2; bc++) {
+        ctx.strokeStyle = '#667eea';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(inputX + bc * cellSize * 2, inputY + br * cellSize * 2, cellSize * 2 - 2, cellSize * 2 - 2);
+      }
+    }
+    ctx.globalAlpha = 1;
 
-  // Frames 2-7: Convolution filters
-  function renderFrame_Filter(ctx, W, H, filterIdx) {
-    var kernel = KERNELS[filterIdx];
-    var imgSize = Math.min(180, H - 100);
-    var resultSize = imgSize;
-
-    // Left: original + kernel overlay
-    var lx = 30;
-    drawImageOnCanvas(ctx, lx, 30, imgSize);
-    ctx.strokeStyle = kernel.color;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(lx - 1, 29, imgSize + 2, imgSize + 2);
-    drawLabel(ctx, 'Entree', lx + imgSize / 2, imgSize + 50, '#6b7280', 12);
-
-    // Kernel scanning indicator
-    var scanY = 30 + (filterIdx % 3) * 40;
-    var scanX = lx + (filterIdx % 2) * 40;
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([4, 4]);
-    ctx.strokeRect(scanX + 20, scanY + 10, 50, 50);
-    ctx.setLineDash([]);
-
-    // Center: kernel grid
-    var kx = lx + imgSize + 40;
-    var cellSize = 36;
-    var ky = 30 + (imgSize - cellSize * 3) / 2;
-    var activeKernel = (customKernel && filterIdx === currentFilterIdx) ? customKernel : kernel.data;
-    drawLabel(ctx, customKernel ? 'Ton filtre 3x3' : 'Filtre 3x3', kx + cellSize * 1.5, ky - 10, kernel.color, 14);
-    drawKernelGrid(ctx, activeKernel, kx, ky, cellSize, kernel.color);
-
-    // Legend below kernel
-    drawLabel(ctx, 'Rouge = renforce', kx + cellSize * 1.5, ky + cellSize * 3 + 20, '#ef4444', 11);
-    drawLabel(ctx, 'Bleu = diminue', kx + cellSize * 1.5, ky + cellSize * 3 + 36, '#3b82f6', 11);
-
-    // Convolution symbol
-    var arrowX = kx + cellSize * 3 + 25;
+    var arrowCX = inputX + cellSize * 4 + 35;
+    ctx.globalAlpha = t2;
     ctx.fillStyle = '#6b7280';
     ctx.font = '28px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('⊗ →', arrowX, 30 + imgSize / 2);
+    ctx.fillText('→', arrowCX, inputY + cellSize * 2);
+    drawLabel(ctx, 'max()', arrowCX, inputY + cellSize * 2 + 22, '#667eea', 13);
+    ctx.globalAlpha = 1;
 
-    // Right: result (use custom kernel if edited)
-    var rx = arrowX + 50;
-    if (grayscaleData) {
-      var resultCanvas = renderFilterResult(grayscaleData, activeKernel, 224, 224);
-      ctx.drawImage(resultCanvas, rx, 30, resultSize, resultSize);
+    var outputX = arrowCX + 45;
+    var outCell = 75;
+    ctx.globalAlpha = t3;
+    drawLabel(ctx, 'Apres (2×2)', outputX + outCell, inputY - 8, '#ec4899', 13);
+    for (var br = 0; br < 2; br++) {
+      for (var bc = 0; bc < 2; bc++) {
+        var maxVal = Math.max(
+          sampleVals[br * 2][bc * 2], sampleVals[br * 2][bc * 2 + 1],
+          sampleVals[br * 2 + 1][bc * 2], sampleVals[br * 2 + 1][bc * 2 + 1]
+        );
+        var cx = outputX + bc * outCell;
+        var cy = inputY + 25 + br * outCell;
+        var bi = br * 2 + bc;
+        ctx.fillStyle = poolColors[bi];
+        ctx.fillRect(cx, cy, outCell - 2, outCell - 2);
+        ctx.strokeStyle = '#667eea';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cx, cy, outCell - 2, outCell - 2);
+        ctx.fillStyle = '#374151';
+        ctx.font = 'bold 22px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(maxVal), cx + outCell / 2, cy + outCell / 2 + 8);
+      }
     }
-    ctx.strokeStyle = kernel.color;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(rx - 1, 29, resultSize + 2, resultSize + 2);
-    drawLabel(ctx, 'Feature Map', rx + resultSize / 2, resultSize + 50, kernel.color, 12);
+    ctx.globalAlpha = 1;
+
+    var bottomY = inputY + cellSize * 4 + 25;
+    drawLabel(ctx, '224×224  →  112×112  →  56×56  →  28×28  →  14×14  →  7×7', W / 2, bottomY, '#667eea', 14);
+    drawLabel(ctx, "A chaque couche, l'image retrecit mais les patterns deviennent plus clairs", W / 2, bottomY + 20, '#6b7280', 12);
   }
 
-  // Frame 8: Deep features (show layer heatmaps for predicted species)
-  function renderFrame_Features(ctx, W, H) {
+  // ---- Phase 4: Features ----
+  function drawPhase_Features(ctx, W, H) {
     var sp = selectedSpecies || (selectedImage && selectedImage.predicted);
     var spData = (sp && classLayerHeatmaps[sp]) || {};
     var layers = [
-      { name: 'Couche 2 (28x28)', hm: spData.layer2, color: '#3b82f6' },
-      { name: 'Couche 3 (14x14)', hm: spData.layer3, color: '#8b5cf6' },
-      { name: 'Couche 4 (7x7)',   hm: spData.layer4, color: '#ec4899' }
+      { name: 'Couche 2 (28×28)', hm: spData.layer2, color: '#3b82f6' },
+      { name: 'Couche 3 (14×14)', hm: spData.layer3, color: '#8b5cf6' },
+      { name: 'Couche 4 (7×7)',   hm: spData.layer4, color: '#ec4899' }
     ];
-    var cSize = Math.min(170, (W - 100) / 3);
+    var cSize = Math.min(160, (W - 100) / 3);
     var gap = 20;
     var totalW = cSize * 3 + gap * 2;
     var startX = (W - totalW) / 2;
 
     for (var i = 0; i < 3; i++) {
+      var t = Math.min(1, Math.max(0, animT - i * 0.25) * 3);
+      ctx.globalAlpha = t;
       var lx = startX + i * (cSize + gap);
       var hm = layers[i].hm;
       if (hm) {
@@ -849,37 +1351,37 @@
         var d = imgData.data;
         for (var j = 0; j < 224 * 224; j++) {
           var jc = jet(hm[j]);
-          d[j*4] = jc[0]; d[j*4+1] = jc[1]; d[j*4+2] = jc[2]; d[j*4+3] = 255;
+          d[j * 4] = jc[0]; d[j * 4 + 1] = jc[1]; d[j * 4 + 2] = jc[2]; d[j * 4 + 3] = 255;
         }
         cCtx.putImageData(imgData, 0, 0);
-        ctx.drawImage(c, lx, 30, cSize, cSize);
+        ctx.drawImage(c, lx, 25, cSize, cSize);
       }
       ctx.strokeStyle = layers[i].color;
       ctx.lineWidth = 3;
-      ctx.strokeRect(lx - 1, 29, cSize + 2, cSize + 2);
-      drawLabel(ctx, layers[i].name, lx + cSize / 2, cSize + 50, layers[i].color, 13);
+      ctx.strokeRect(lx - 1, 24, cSize + 2, cSize + 2);
+      drawLabel(ctx, layers[i].name, lx + cSize / 2, cSize + 45, layers[i].color, 13);
 
       if (i < 2) {
         ctx.fillStyle = '#6b7280';
-        ctx.font = '22px sans-serif';
+        ctx.font = '20px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('→', lx + cSize + gap / 2, 30 + cSize / 2);
+        ctx.fillText('→', lx + cSize + gap / 2, 25 + cSize / 2);
       }
+      ctx.globalAlpha = 1;
     }
 
-    drawLabel(ctx, 'Plus la couche est profonde, plus les features sont abstraites', W / 2, cSize + 80, '#6b7280', 13);
-    drawLabel(ctx, '512 features x 7x7 = 25 088 valeurs au total', W / 2, cSize + 100, '#8b5cf6', 12);
+    drawLabel(ctx, 'Plus la couche est profonde, plus les features sont abstraites', W / 2, cSize + 72, '#6b7280', 13);
   }
 
-  // Frame 9: Final prediction
-  function renderFrame_Prediction(ctx, W, H) {
+  // ---- Phase 5: Prediction ----
+  function drawPhase_Predict(ctx, W, H) {
     if (!selectedImage || !manifest) return;
     var info = manifest.species_info;
     var classes = manifest.classes;
-    var barH = 36, gap = 14;
+    var barH = 34, gap = 12;
     var totalBarsH = classes.length * (barH + gap);
-    var startY = Math.max(20, (H - totalBarsH - 60) / 2);
-    var labelW = 120, barMaxW = W - labelW - 130;
+    var startY = Math.max(15, (H - totalBarsH - 50) / 2);
+    var labelW = 110, barMaxW = W - labelW - 130;
 
     drawLabel(ctx, 'Prediction finale du CNN', W / 2, startY - 2, '#374151', 16);
 
@@ -887,23 +1389,23 @@
       var prob = selectedImage.probabilities[cls] || 0;
       var specInfo = info[cls] || {};
       var color = specInfo.color || '#6b7280';
-      var y = startY + 20 + i * (barH + gap);
+      var y = startY + 18 + i * (barH + gap);
       var isPredicted = cls === selectedImage.predicted;
+
+      var t = Math.min(1, Math.max(0, animT - i * 0.1) * 3);
 
       ctx.fillStyle = '#374151';
       ctx.font = (isPredicted ? 'bold ' : '') + '13px sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText((specInfo.emoji || '') + ' ' + cls, labelW, y + barH / 2 + 5);
 
-      // Bar background
       ctx.fillStyle = '#f3f4f6';
       ctx.fillRect(labelW + 10, y, barMaxW, barH);
 
-      // Bar fill
       ctx.fillStyle = color;
-      ctx.fillRect(labelW + 10, y, barMaxW * prob, barH);
+      ctx.fillRect(labelW + 10, y, barMaxW * prob * t, barH);
 
-      if (isPredicted) {
+      if (isPredicted && t > 0.8) {
         ctx.strokeStyle = '#fbbf24';
         ctx.lineWidth = 3;
         ctx.strokeRect(labelW + 9, y - 1, barMaxW + 2, barH + 2);
@@ -912,60 +1414,61 @@
       ctx.fillStyle = '#374151';
       ctx.font = 'bold 13px sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText((prob * 100).toFixed(1) + '%', labelW + barMaxW + 16, y + barH / 2 + 5);
+      ctx.fillText((prob * 100 * t).toFixed(1) + '%', labelW + barMaxW + 16, y + barH / 2 + 5);
     });
 
-    // Result
-    var resY = startY + 20 + classes.length * (barH + gap) + 10;
-    var predInfo = info[selectedImage.predicted] || {};
-    ctx.fillStyle = selectedImage.is_correct ? '#059669' : '#dc2626';
-    ctx.font = 'bold 15px sans-serif';
-    ctx.textAlign = 'center';
-    var icon = selectedImage.is_correct ? '✅' : '❌';
-    ctx.fillText(icon + ' ' + (predInfo.emoji || '') + ' ' + selectedImage.predicted.toUpperCase() + '  (' + (selectedImage.confidence * 100).toFixed(1) + '%)', W / 2, resY + 10);
+    if (animT > 0.8) {
+      var resY = startY + 18 + classes.length * (barH + gap) + 10;
+      var predInfo = info[selectedImage.predicted] || {};
+      ctx.fillStyle = selectedImage.is_correct ? '#059669' : '#dc2626';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.textAlign = 'center';
+      var icon = selectedImage.is_correct ? '✅' : '❌';
+      ctx.fillText(icon + ' ' + (predInfo.emoji || '') + ' ' + selectedImage.predicted.toUpperCase() + '  (' + (selectedImage.confidence * 100).toFixed(1) + '%)', W / 2, resY + 10);
+    }
   }
 
-  // =========================================================================
-  // Autoplay
-  // =========================================================================
-  function startAutoplay() {
-    if (autoplayActive) return;
-    autoplayActive = true;
-    autoplayBtn.innerHTML = '&#10074;&#10074;';
-    autoplayInterval = setInterval(function () {
-      if (!selectedImage) { stopAutoplay(); return; }
-      var idx = parseInt(frameSlider.value, 10);
-      idx = (idx + 1) % 10;
-      frameSlider.value = idx;
-      renderAnimFrame(idx);
-      if (idx === 0) stopAutoplay();
-    }, 1500);
+  // ---- Event wiring for phases ----
+  if (phaseBar) {
+    var phaseBtns = phaseBar.querySelectorAll('.cnn-phase-btn');
+    for (var pi = 0; pi < phaseBtns.length; pi++) {
+      phaseBtns[pi].addEventListener('click', function () {
+        var p = parseInt(this.dataset.phase, 10);
+        if (!isNaN(p) && selectedImage) enterPhase(p);
+      });
+    }
   }
 
-  function stopAutoplay() {
-    autoplayActive = false;
-    if (autoplayBtn) autoplayBtn.innerHTML = '&#9654;';
-    if (autoplayInterval) { clearInterval(autoplayInterval); autoplayInterval = null; }
+  if (convPlayBtn) {
+    convPlayBtn.addEventListener('click', function () {
+      if (selectedImage && originalImageData) startConvAnim();
+    });
   }
 
-  frameSlider.addEventListener('input', function () {
-    stopAutoplay();
-    if (selectedImage) renderAnimFrame(parseInt(this.value, 10));
-  });
-
-  if (autoplayBtn) {
-    autoplayBtn.addEventListener('click', function () {
-      if (autoplayActive) {
-        stopAutoplay();
-      } else {
-        if (parseInt(frameSlider.value, 10) === 9) {
-          frameSlider.value = 0;
-          renderAnimFrame(0);
+  var kernelBtns = document.querySelectorAll('.cnn-kernel-btn');
+  for (var ki = 0; ki < kernelBtns.length; ki++) {
+    kernelBtns[ki].addEventListener('click', function () {
+      var idx = parseInt(this.dataset.kidx, 10);
+      if (isNaN(idx)) return;
+      currentFilterIdx = idx;
+      for (var j = 0; j < kernelBtns.length; j++) {
+        if (j === idx) {
+          kernelBtns[j].classList.add('btn-primary');
+          kernelBtns[j].classList.remove('btn-outline');
+        } else {
+          kernelBtns[j].classList.remove('btn-primary');
+          kernelBtns[j].classList.add('btn-outline');
         }
-        startAutoplay();
       }
+      cancelAnim();
+      buildKernelGrid(idx);
+      computeAllConvCells();
+      drawConvFrame();
     });
   }
+
+  function stopAutoplay() { cancelAnim(); }
+
 
   // =========================================================================
   // Step navigation wiring

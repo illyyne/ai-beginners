@@ -60,6 +60,8 @@
   var nnActivationSelect = document.getElementById("algo-nn-activation");
   var nnLRInput = document.getElementById("algo-nn-lr");
   var nnLRVal = document.getElementById("algo-nn-lr-val");
+  var nnEpochsInput = document.getElementById("algo-nn-epochs");
+  var nnEpochsVal = document.getElementById("algo-nn-epochs-val");
   var btnPlay = document.getElementById("algo-nn-play");
   var btnPause = document.getElementById("algo-nn-pause");
   var btnReset = document.getElementById("algo-nn-reset");
@@ -100,7 +102,7 @@
   // =========================================================================
   var data = [];
   var currentStep = 1;
-  var currentDataset = "cookies";
+  var currentDataset = "blobs";
   var currentAlgo = "linear";
 
   // Linear state
@@ -173,7 +175,7 @@
     1: {
       icon: "📊",
       title: "Etape 1 : Choisissez les donnees",
-      text: "Ce sont les <strong>memes formes</strong> que dans le Demo 1 — cookies, lunes, XOR, cercles, spirales. Tu as essaye de separer les classes a la main. Maintenant, voyons comment de <strong>vrais algorithmes d'IA</strong> resolvent le meme probleme !",
+      text: "Choisis un jeu de donnees : <strong>groupes</strong>, lunes, XOR, cercles ou spirales. Du plus simple au plus complexe — voyons comment les <strong>algorithmes d'IA</strong> resolvent chaque probleme !",
       hint: "Choisis le meme jeu de donnees que tu as essaye dans le Demo 1 !"
     },
     2: {
@@ -217,7 +219,7 @@
   // Dataset generators (normalized [-1, 1])
   // =========================================================================
 
-  function generateCookies() {
+  function generateBlobs() {
     var pts = [];
     for (var i = 0; i < 50; i++) {
       pts.push({ x: clamp(randn() * 0.15, -0.45, 0.45), y: clamp(randn() * 0.18, -0.45, 0.45), cls: 0 });
@@ -235,7 +237,7 @@
     return pts;
   }
 
-  function generateCookiesHard() {
+  function generateBlobsHard() {
     var pts = [];
     for (var i = 0; i < 140; i++) {
       pts.push({ x: clamp(randn() * 0.18, -0.5, 0.5), y: clamp(-0.1 + randn() * 0.2, -0.5, 0.5), cls: 0 });
@@ -420,8 +422,8 @@
   }
 
   var PRESETS = {
-    cookies: generateCookies,
-    "cookies-hard": generateCookiesHard,
+    blobs: generateBlobs,
+    "blobs-hard": generateBlobsHard,
     moons: generateMoons,
     "moons-hard": generateMoonsHard,
     xor: generateXOR,
@@ -2072,9 +2074,9 @@
         msg = "La droite s'en sort, mais pas parfaitement. Les donnees ne sont pas tout a fait alignees sur une ligne.";
       } else {
         msg = "Une seule droite ne suffit pas ici ! Les classes ont une forme trop complexe pour une simple ligne.";
-        if (ds === "xor" || ds === "xor_hard") msg = "Impossible de separer un XOR avec une droite — il faudrait au moins une courbe !";
-        else if (ds === "circles" || ds === "circles_hard") msg = "Un cercle ne peut pas etre coupe par une droite — il faut des frontieres courbes !";
-        else if (ds === "spirals") msg = "Les spirales sont le cauchemar de la droite — seuls les algorithmes complexes s'en sortent !";
+        if (ds === "xor" || ds === "xor-hard") msg = "Impossible de separer un XOR avec une droite — il faudrait au moins une courbe !";
+        else if (ds === "circles" || ds === "circles-hard") msg = "Un cercle ne peut pas etre coupe par une droite — il faut des frontieres courbes !";
+        else if (ds === "spiral" || ds === "spiral-hard") msg = "Les spirales sont le cauchemar de la droite — seuls les algorithmes complexes s'en sortent !";
       }
     } else if (algo === "ellipsoid") {
       if (pct >= 90) {
@@ -2083,8 +2085,8 @@
         msg = "Les ellipses captent la direction des groupes, mais les donnees ne sont pas de simples nuages ronds.";
       } else {
         msg = "Les ellipses ne suffisent pas — les classes n'ont pas une forme de nuage simple.";
-        if (ds === "circles" || ds === "circles_hard") msg = "Un cercle a l'interieur d'un autre : les ellipses ne peuvent pas separer ca !";
-        else if (ds === "spirals") msg = "Les spirales sont trop entrelacees pour des ellipses — il faut un reseau de neurones !";
+        if (ds === "circles" || ds === "circles-hard") msg = "Un cercle a l'interieur d'un autre : les ellipses ne peuvent pas separer ca !";
+        else if (ds === "spiral" || ds === "spiral-hard") msg = "Les spirales sont trop entrelacees pour des ellipses — il faut un reseau de neurones !";
       }
     } else if (algo === "knn") {
       if (pct >= 90) {
@@ -2098,10 +2100,10 @@
       if (pct >= 90) {
         msg = "L'arbre decoupe bien l'espace ! Profondeur " + treeMaxDepth + " suffit pour ces donnees.";
       } else if (pct >= 65) {
-        msg = "L'arbre s'en sort avec des decoupes horizontales et verticales. Augmente la profondeur pour plus de precision.";
+        msg = "L'arbre s'en sort avec des decoupes horizontales et verticales. Augmente la profondeur pour plus d'exactitude.";
       } else {
         msg = "Les decoupes rectangulaires de l'arbre ne conviennent pas ici. Essaie une profondeur plus grande.";
-        if (ds === "spirals") msg = "Les spirales sont tres dures pour un arbre — les decoupes rectangulaires ne suivent pas les courbes !";
+        if (ds === "spiral" || ds === "spiral-hard") msg = "Les spirales sont tres dures pour un arbre — les decoupes rectangulaires ne suivent pas les courbes !";
       }
     } else if (algo === "nn") {
       if (pct >= 90) {
@@ -2259,7 +2261,7 @@
       } else {
         trainingAnimPhase = "idle";
         var acc = computeAccuracy(data, classifyLinear);
-        showMilestone("Ligne trouvee ! " + (acc * 100).toFixed(1) + "% precision", "success");
+        showMilestone("Ligne trouvee ! " + (acc * 100).toFixed(1) + "% exactitude", "success");
         redraw();
         autoChainClassify();
       }
@@ -2307,7 +2309,7 @@
         ellipsoidAnimScale = 1;
         trainingAnimPhase = "idle";
         var acc = computeAccuracy(data, classifyEllipsoid);
-        showMilestone("Ellipses pretes ! " + (acc * 100).toFixed(1) + "% precision", "success");
+        showMilestone("Ellipses pretes ! " + (acc * 100).toFixed(1) + "% exactitude", "success");
         redraw();
         autoChainClassify();
       }
@@ -2408,7 +2410,7 @@
     resetNN();
 
     trainingAnimPhase = "nn-training";
-    var targetEpochs = 200;
+    var targetEpochs = parseInt(nnEpochsInput.value, 10);
     var epochsPerFrame = 5;
     var animEpoch = 0;
     updateAnimButtons("training");
@@ -2462,7 +2464,8 @@
     if (currentAlgo === "nn" && (!network || epoch === 0)) {
       resetNN();
       var lr = Math.pow(10, parseFloat(nnLRInput.value));
-      for (var i = 0; i < 200; i++) {
+      var te = parseInt(nnEpochsInput.value, 10);
+      for (var i = 0; i < te; i++) {
         var loss = trainEpoch(network, data, lr);
         epoch++;
         lossHistory.push(loss);
@@ -2481,7 +2484,7 @@
         }
         var total = classifyAnimResults.length;
         var pct = (correct / total * 100).toFixed(1);
-        showMilestone("Precision : " + correct + "/" + total + " (" + pct + "%)", parseFloat(pct) >= 80 ? "success" : "info");
+        showMilestone("Exactitude : " + correct + "/" + total + " (" + pct + "%)", parseFloat(pct) >= 80 ? "success" : "info");
         updateAnimButtons("idle");
         redraw();
         return;
@@ -2571,11 +2574,12 @@
     var savedTreeRoot = treeRoot;
     var treeAcc = computeAccuracy(data, classifyTree);
 
-    // NN — if not trained yet, auto-train 200 epochs
+    // NN — if not trained yet, auto-train
     if (!network || epoch === 0) {
       resetNN();
       var lr = Math.pow(10, parseFloat(nnLRInput.value));
-      for (var i = 0; i < 200; i++) {
+      var te = parseInt(nnEpochsInput.value, 10);
+      for (var i = 0; i < te; i++) {
         trainEpoch(network, data, lr);
         epoch++;
       }
@@ -3069,6 +3073,10 @@
     nnLRVal.textContent = lr.toFixed(4);
   });
 
+  nnEpochsInput.addEventListener("input", function () {
+    nnEpochsVal.textContent = nnEpochsInput.value;
+  });
+
   btnPlay.addEventListener("click", startTraining);
   btnPause.addEventListener("click", pauseTraining);
   btnReset.addEventListener("click", function () {
@@ -3115,7 +3123,7 @@
   // Initialization
   // =========================================================================
 
-  data = generateCookies();
+  data = generateBlobs();
   goToStep(1);
 
 })();

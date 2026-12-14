@@ -65,7 +65,6 @@
   var accuracySpan = document.getElementById("draw-accuracy");
 
   // Test
-  var generateTestBtn = document.getElementById("draw-generate-test");
   var trainAccSpan = document.getElementById("draw-train-acc");
   var testAccSpan = document.getElementById("draw-test-acc");
 
@@ -104,8 +103,8 @@
   // Colors
   var GOOD_COLOR = "#22c55e";   // green for good cookies
   var BAD_COLOR = "#ef4444";    // red for bad cookies
-  var GOOD_REGION = [34, 197, 94, 0.12];
-  var BAD_REGION = [239, 68, 68, 0.12];
+  var GOOD_REGION = [34, 197, 94, 0.20];
+  var BAD_REGION = [239, 68, 68, 0.20];
 
   var GRID_RES = 4;
 
@@ -604,8 +603,8 @@
     ctx.strokeStyle = "#f0f0f0";
     ctx.lineWidth = 1;
 
-    var xStep = isCookieTheme ? 20 : 20;
-    var xStart = isCookieTheme ? 120 : 120;
+    var xStep = 20;
+    var xStart = 120;
     for (var t = xStart; t <= TEMP_MAX; t += xStep) {
       var x = tempToX(t);
       ctx.beginPath();
@@ -613,8 +612,8 @@
       ctx.lineTo(x, MARGIN.top + PH);
       ctx.stroke();
     }
-    var yStep = isCookieTheme ? 5 : 5;
-    var yStart = isCookieTheme ? 10 : 10;
+    var yStep = 5;
+    var yStart = 10;
     for (var m = yStart; m <= TIME_MAX; m += yStep) {
       var y = timeToY(m);
       ctx.beginPath();
@@ -888,7 +887,7 @@
   function drawAccuracyBadge() {
     if (currentStep < 2 || trainPoints.length === 0) return;
     var pts = testVisible ? testPoints : trainPoints;
-    var label = testVisible ? 'Test' : 'Precision';
+    var label = testVisible ? 'Test' : 'Exactitude';
     var acc = computeAccuracy(pts);
     if (acc < 0) return;
     var pct = (acc * 100).toFixed(0);
@@ -1204,11 +1203,6 @@
   ellW.addEventListener("input", function () { ellWVal.textContent = ellW.value; redraw(); checkPerfect(); });
   ellH.addEventListener("input", function () { ellHVal.textContent = parseFloat(ellH.value).toFixed(1); redraw(); checkPerfect(); });
   ellRot.addEventListener("input", function () { ellRotVal.textContent = ellRot.value; redraw(); checkPerfect(); });
-
-  // Re-shuffle button
-  generateTestBtn.addEventListener("click", function () {
-    runSplit();
-  });
 
   // Step navigation — data-goto buttons (scoped to draw section)
   var drawSection = document.getElementById("draw");

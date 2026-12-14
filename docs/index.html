@@ -23,6 +23,9 @@
   <button class="tab" data-tab="cnn" role="tab" aria-selected="false">
     <span class="tab-icon">&#x1F441;</span> Vision par IA
   </button>
+  <button class="tab" data-tab="digit" role="tab" aria-selected="false">
+    <span class="tab-icon">&#x270D;&#xFE0F;</span> Chiffres &amp; CNN
+  </button>
 </nav>
 
 <main>
@@ -193,11 +196,11 @@
           <!-- Performance card -->
           <div id="draw-perf" class="perf-card">
             <div class="perf-row">
-              <span class="perf-label">Cookies places</span>
+              <span class="perf-label">Points places</span>
               <span class="perf-value" id="draw-count">0</span>
             </div>
             <div class="perf-row">
-              <span class="perf-label">Precision</span>
+              <span class="perf-label">Exactitude</span>
               <span class="perf-value" id="draw-accuracy">—</span>
             </div>
           </div>
@@ -209,12 +212,6 @@
 
         <!-- Step 3: Test set -->
         <div id="draw-panel-test" class="control-panel" style="display:none;">
-          <div class="control-group">
-            <button id="draw-generate-test" class="btn btn-primary btn-block">
-              &#x1F500; Re-melanger 70% / 30%
-            </button>
-          </div>
-
           <div class="perf-card">
             <div class="perf-row">
               <span class="perf-label">&#x1F4D6; Entrainement</span>
@@ -242,7 +239,7 @@
             <strong>Pourquoi separer ?</strong><br>
             On melange toutes les donnees et on en garde <strong>70%</strong> pour
             l'entrainement (ronds transparents) et <strong>30%</strong> pour le test
-            (losanges). Si la precision du test est plus basse, ta frontiere ne
+            (losanges). Si l'exactitude du test est plus basse, ta frontiere ne
             <em>generalise</em> pas bien — c'est le surapprentissage ! Clique
             plusieurs fois pour re-melanger.
           </div>
@@ -296,15 +293,15 @@
         <!-- Step 1: Choose dataset (same presets as Demo 1) -->
         <div id="algo-panel-data" class="control-panel">
           <div class="control-group">
-            <label>Les memes donnees que dans le Demo 1 :</label>
+            <label>Choisis un jeu de donnees :</label>
             <div class="preset-grid">
-              <button class="preset-btn algo-preset active" data-preset="cookies">
-                <span class="preset-icon">&#x1F36A;</span>
-                <span>Cookies</span>
+              <button class="preset-btn algo-preset active" data-preset="blobs">
+                <span class="preset-icon">&#x25CF;</span>
+                <span>Groupes</span>
               </button>
-              <button class="preset-btn algo-preset" data-preset="cookies-hard">
-                <span class="preset-icon">&#x1F36A;</span>
-                <span>Cookies &#x1F525;</span>
+              <button class="preset-btn algo-preset" data-preset="blobs-hard">
+                <span class="preset-icon">&#x25CF;</span>
+                <span>Groupes &#x1F525;</span>
               </button>
               <button class="preset-btn algo-preset" data-preset="moons">
                 <span class="preset-icon">&#x1F319;</span>
@@ -405,6 +402,10 @@
               <label>Vitesse : <span id="algo-nn-lr-val">0.0316</span></label>
               <input type="range" id="algo-nn-lr" min="-3" max="0" step="0.1" value="-1.5">
             </div>
+            <div class="control-group">
+              <label>Epochs : <span id="algo-nn-epochs-val">200</span></label>
+              <input type="range" id="algo-nn-epochs" min="50" max="1000" step="50" value="200">
+            </div>
             <div class="control-group btn-row" style="display:none;">
               <button id="algo-nn-play" class="btn btn-primary">&#9654; Entrainer</button>
               <button id="algo-nn-pause" class="btn btn-secondary" style="display:none;">&#10074;&#10074; Pause</button>
@@ -430,7 +431,7 @@
               <span class="perf-value" id="algo-count">0</span>
             </div>
             <div class="perf-row">
-              <span class="perf-label">Precision</span>
+              <span class="perf-label">Exactitude</span>
               <span class="perf-value" id="algo-accuracy">—</span>
             </div>
             <div class="perf-row" id="algo-epoch-row" style="display:none;">
@@ -556,7 +557,7 @@
             <span class="perf-value" id="cnn-total">—</span>
           </div>
           <div class="perf-row">
-            <span class="perf-label">Precision</span>
+            <span class="perf-label">Exactitude</span>
             <span class="perf-value" id="cnn-acc">—</span>
           </div>
         </div>
@@ -684,21 +685,38 @@
 
         <!-- Step 4: CNN Animation (browser-rendered) -->
         <div id="cnn-step4-panel" style="display:none;">
-          <div class="control-group" style="margin-bottom:8px;">
-            <label for="cnn-frame-slider">Etape du CNN : <span id="cnn-frame-label">1 / 10</span></label>
-            <div style="display:flex;align-items:center;gap:10px;">
-              <button id="cnn-autoplay" class="btn btn-primary btn-sm" style="width:40px;height:40px;border-radius:50%;padding:0;font-size:1.2em;">&#9654;</button>
-              <input type="range" id="cnn-frame-slider" min="0" max="9" step="1" value="0" style="flex:1;">
+          <!-- Phase navigation -->
+          <div id="cnn-phase-bar" style="display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-primary cnn-phase-btn" data-phase="0">&#x1F4F7; Image</button>
+            <button class="btn btn-sm btn-outline cnn-phase-btn" data-phase="1">&#x1F308; RGB</button>
+            <button class="btn btn-sm btn-outline cnn-phase-btn" data-phase="2">&#x1F50D; Convolution</button>
+            <button class="btn btn-sm btn-outline cnn-phase-btn" data-phase="3">&#x1F4CF; Pooling</button>
+            <button class="btn btn-sm btn-outline cnn-phase-btn" data-phase="4">&#x1F9E0; Features</button>
+            <button class="btn btn-sm btn-outline cnn-phase-btn" data-phase="5">&#x1F3AF; Prediction</button>
+          </div>
+          <!-- Main canvas -->
+          <div class="cnn-frame-box">
+            <canvas id="cnn-anim-canvas" width="800" height="480"></canvas>
+          </div>
+          <!-- Phase description -->
+          <div id="cnn-phase-desc" style="text-align:center;margin:8px 0;color:#6b7280;font-size:0.9em;min-height:1.5em;"></div>
+          <!-- Convolution controls (shown during conv phase) -->
+          <div id="cnn-conv-controls" style="display:none;">
+            <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:8px;">
+              <button class="btn btn-sm btn-primary cnn-kernel-btn" data-kidx="0" style="border-color:#ec4899;">Bords V</button>
+              <button class="btn btn-sm btn-outline cnn-kernel-btn" data-kidx="1" style="border-color:#f59e0b;">Bords H</button>
+              <button class="btn btn-sm btn-outline cnn-kernel-btn" data-kidx="2" style="border-color:#8b5cf6;">Diagonal</button>
+              <button class="btn btn-sm btn-outline cnn-kernel-btn" data-kidx="3" style="border-color:#06b6d4;">Coins</button>
+              <button class="btn btn-sm btn-outline cnn-kernel-btn" data-kidx="4" style="border-color:#10b981;">Formes</button>
+              <button class="btn btn-sm btn-outline cnn-kernel-btn" data-kidx="5" style="border-color:#f43f5e;">Patterns</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;justify-content:center;">
+              <button id="cnn-conv-play" class="btn btn-primary btn-sm" style="width:36px;height:36px;border-radius:50%;padding:0;font-size:1.1em;">&#9654;</button>
+              <label style="font-size:0.85em;color:#6b7280;">Vitesse :</label>
+              <input type="range" id="cnn-conv-speed" min="1" max="5" value="2" style="width:120px;">
             </div>
           </div>
-          <div id="cnn-frame-progress" style="height:4px;background:#e5e7eb;border-radius:2px;overflow:hidden;margin-bottom:12px;">
-            <div id="cnn-frame-progress-fill" style="height:100%;width:10%;background:linear-gradient(90deg,#667eea,#764ba2);border-radius:2px;transition:width 0.3s;"></div>
-          </div>
-          <div class="cnn-frame-box">
-            <canvas id="cnn-anim-canvas" width="800" height="420"></canvas>
-            <div id="cnn-frame-name" class="cnn-frame-name"></div>
-          </div>
-          <!-- Interactive kernel editor (shown on filter frames 2-7) -->
+          <!-- Interactive kernel editor -->
           <div id="cnn-kernel-editor" class="kernel-editor" style="display:none;">
             <div class="kernel-editor-label">Modifie le filtre ! Clique sur une cellule pour changer sa valeur :</div>
             <div class="kernel-editor-row">
@@ -712,6 +730,68 @@
     </div>
   </section>
 
+  <!-- ================================================================== -->
+  <!-- DEMO 4: Digit Recognizer — Draw & see the CNN in 3D               -->
+  <!-- ================================================================== -->
+  <section id="digit" class="tab-content">
+    <div class="explanation-card">
+      <div class="exp-title"><span class="exp-icon">&#x270D;&#xFE0F;</span> Demo 4 : Reconnaissance de chiffres</div>
+      <div class="exp-text">Dessine un chiffre (0-9) et regarde un <strong>reseau de neurones convolutif</strong> le reconnaitre en temps reel ! La vue 3D montre chaque couche du reseau et comment elle traite ton dessin.</div>
+      <div class="exp-hint">Dessine avec un trait epais et centre le chiffre dans le carre noir.</div>
+    </div>
+
+    <div id="digit-loading" class="milestone-card info" style="text-align:center;">Chargement du modele CNN...</div>
+
+    <div class="digit-demo-layout">
+      <!-- Left: Drawing area -->
+      <div class="digit-draw-panel">
+        <div class="digit-draw-header">
+          <span class="section-label">Dessine un chiffre :</span>
+          <button id="digit-clear-btn" class="btn btn-outline btn-sm">Effacer</button>
+        </div>
+        <canvas id="digit-draw-canvas" width="280" height="280"></canvas>
+
+        <div class="digit-samples">
+          <span style="font-size:0.8em;color:#6b7280;">Ou essaye un exemple :</span>
+          <div class="digit-sample-row">
+            <button class="digit-sample-btn btn btn-outline btn-sm" data-digit="0">0</button>
+            <button class="digit-sample-btn btn btn-outline btn-sm" data-digit="1">1</button>
+            <button class="digit-sample-btn btn btn-outline btn-sm" data-digit="2">2</button>
+          </div>
+        </div>
+
+        <div class="digit-preview-row">
+          <div>
+            <div class="digit-preview-label">Vu par l'IA (28x28)</div>
+            <canvas id="digit-preview" width="28" height="28"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Prediction -->
+      <div class="digit-result-panel">
+        <div class="digit-pred-box">
+          <div class="digit-pred-label">Prediction</div>
+          <div id="digit-prediction" class="digit-pred-number">?</div>
+          <div id="digit-confidence" class="digit-pred-confidence"></div>
+        </div>
+        <div id="digit-bars" class="digit-bars"></div>
+
+        <div class="info-box" style="margin-top:12px;">
+          <strong>LeNet CNN</strong> : 2 couches de convolution + 2 couches denses.<br>
+          Entraine sur <strong>60 000 chiffres manuscrits</strong> (MNIST).<br>
+          Precision : <strong>98.9%</strong> sur les donnees de test.
+        </div>
+      </div>
+
+      <!-- Right: 3D visualization -->
+      <div class="digit-viz-panel">
+        <div class="section-label" style="margin-bottom:6px;">Vue 3D du reseau (rotation avec la souris)</div>
+        <div id="digit-3d-container" class="digit-3d-container"></div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <footer>
@@ -721,6 +801,9 @@
 <script src="js/draw-classify.js"></script>
 <script src="js/nn-playground.js"></script>
 <script src="js/cnn-explorer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.137.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.137.0/examples/js/controls/OrbitControls.js"></script>
+<script src="js/digit-recognizer.js"></script>
 
 <script>
 document.querySelectorAll('.tab').forEach(btn => {
@@ -733,6 +816,10 @@ document.querySelectorAll('.tab').forEach(btn => {
     btn.classList.add('active');
     btn.setAttribute('aria-selected', 'true');
     document.getElementById(btn.dataset.tab).classList.add('active');
+    // Lazy-init 3D when digit tab is first shown
+    if (btn.dataset.tab === 'digit' && window.initDigit3D) {
+      window.initDigit3D();
+    }
   });
 });
 </script>
