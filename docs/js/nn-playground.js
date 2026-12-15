@@ -421,7 +421,91 @@
     return pts;
   }
 
+  // ── Cookies (mapped from Demo 1 temp/time space to [-1,1]) ──
+
+  function generateCookies() {
+    var pts = [];
+    function mapTemp(t) { return (t - 180) / 80; }
+    function mapTime(m) { return (m - 20) / 15; }
+    for (var i = 0; i < 50; i++) {
+      pts.push({
+        x: clamp(mapTemp(180 + randn() * 11), -1, 1),
+        y: clamp(mapTime(16 + randn() * 2.5), -1, 1),
+        cls: 0
+      });
+    }
+    var badZones = [
+      { tMin: 210, tMax: 250, mMin: 22, mMax: 33 },
+      { tMin: 108, tMax: 152, mMin: 7, mMax: 14 },
+      { tMin: 215, tMax: 255, mMin: 6, mMax: 13 },
+      { tMin: 108, tMax: 150, mMin: 22, mMax: 33 }
+    ];
+    for (var z = 0; z < badZones.length; z++) {
+      var zone = badZones[z];
+      for (var j = 0; j < 11; j++) {
+        pts.push({
+          x: clamp(mapTemp(zone.tMin + Math.random() * (zone.tMax - zone.tMin)), -1, 1),
+          y: clamp(mapTime(zone.mMin + Math.random() * (zone.mMax - zone.mMin)), -1, 1),
+          cls: 1
+        });
+      }
+    }
+    for (var k = 0; k < 3; k++) {
+      pts.push({ x: clamp(mapTemp(155 + Math.random() * 5), -1, 1), y: clamp(mapTime(14 + Math.random() * 4), -1, 1), cls: 1 });
+      pts.push({ x: clamp(mapTemp(203 + Math.random() * 5), -1, 1), y: clamp(mapTime(14 + Math.random() * 4), -1, 1), cls: 0 });
+    }
+    return pts;
+  }
+
+  function generateCookiesHard() {
+    var pts = [];
+    function mapTemp(t) { return (t - 180) / 80; }
+    function mapTime(m) { return (m - 20) / 15; }
+    for (var i = 0; i < 140; i++) {
+      pts.push({
+        x: clamp(mapTemp(178 + randn() * 14), -1, 1),
+        y: clamp(mapTime(16 + randn() * 3), -1, 1),
+        cls: 0
+      });
+    }
+    for (var i2 = 0; i2 < 80; i2++) {
+      pts.push({
+        x: clamp(mapTemp(155 + randn() * 8), -1, 1),
+        y: clamp(mapTime(20 + randn() * 2), -1, 1),
+        cls: 0
+      });
+    }
+    var badZones = [
+      { tMin: 215, tMax: 255, mMin: 22, mMax: 34 },
+      { tMin: 105, tMax: 148, mMin: 6, mMax: 15 },
+      { tMin: 220, tMax: 255, mMin: 6, mMax: 14 },
+      { tMin: 105, tMax: 140, mMin: 24, mMax: 34 }
+    ];
+    for (var z = 0; z < badZones.length; z++) {
+      var zone = badZones[z];
+      for (var j = 0; j < 40; j++) {
+        pts.push({
+          x: clamp(mapTemp(zone.tMin + Math.random() * (zone.tMax - zone.tMin)), -1, 1),
+          y: clamp(mapTime(zone.mMin + Math.random() * (zone.mMax - zone.mMin)), -1, 1),
+          cls: 1
+        });
+      }
+    }
+    for (var n1 = 0; n1 < 25; n1++) {
+      pts.push({ x: clamp(mapTemp(150 + randn() * 15), -1, 1), y: clamp(mapTime(15 + randn() * 3), -1, 1), cls: 1 });
+    }
+    for (var n2 = 0; n2 < 25; n2++) {
+      pts.push({ x: clamp(mapTemp(200 + randn() * 12), -1, 1), y: clamp(mapTime(16 + randn() * 3), -1, 1), cls: 1 });
+    }
+    for (var n3 = 0; n3 < 20; n3++) {
+      pts.push({ x: clamp(mapTemp(210 + randn() * 10), -1, 1), y: clamp(mapTime(18 + randn() * 2), -1, 1), cls: 0 });
+    }
+    return pts;
+  }
+
   var PRESETS = {
+    cookies: generateCookies,
+    "cookies-hard": generateCookiesHard,
     blobs: generateBlobs,
     "blobs-hard": generateBlobsHard,
     moons: generateMoons,
@@ -2072,9 +2156,11 @@
         msg = "La droite suffit ! Les donnees sont <strong>separables par une ligne</strong>, pas besoin d'algorithme complexe.";
       } else if (pct >= 65) {
         msg = "La droite s'en sort, mais pas parfaitement. Les donnees ne sont pas tout a fait alignees sur une ligne.";
+        if (ds === "cookies" || ds === "cookies-hard") msg = "La droite coupe l'espace en deux, mais les bons cookies forment un <strong>rectangle</strong> — pas un demi-plan !";
       } else {
         msg = "Une seule droite ne suffit pas ici ! Les classes ont une forme trop complexe pour une simple ligne.";
-        if (ds === "xor" || ds === "xor-hard") msg = "Impossible de separer un XOR avec une droite — il faudrait au moins une courbe !";
+        if (ds === "cookies" || ds === "cookies-hard") msg = "Les bons cookies occupent une zone au centre — une droite ne peut pas entourer cette zone !";
+        else if (ds === "xor" || ds === "xor-hard") msg = "Impossible de separer un XOR avec une droite — il faudrait au moins une courbe !";
         else if (ds === "circles" || ds === "circles-hard") msg = "Un cercle ne peut pas etre coupe par une droite — il faut des frontieres courbes !";
         else if (ds === "spiral" || ds === "spiral-hard") msg = "Les spirales sont le cauchemar de la droite — seuls les algorithmes complexes s'en sortent !";
       }
@@ -3123,7 +3209,8 @@
   // Initialization
   // =========================================================================
 
-  data = generateBlobs();
+  data = generateCookies();
+  currentDataset = "cookies";
   goToStep(1);
 
 })();

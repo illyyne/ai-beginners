@@ -759,13 +759,13 @@
 
   function drawTrainPoints() {
     ctx.save();
-    if (testVisible) ctx.globalAlpha = 0.25;
+    if (testVisible) ctx.globalAlpha = 0.18;
     for (var i = 0; i < trainPoints.length; i++) {
       var p = trainPoints[i];
       var x = tempToX(p.temp);
       var y = timeToY(p.time);
       ctx.beginPath();
-      ctx.arc(x, y, 7, 0, 2 * Math.PI);
+      ctx.arc(x, y, testVisible ? 5 : 7, 0, 2 * Math.PI);
       ctx.fillStyle = p.cls === 0 ? GOOD_COLOR : BAD_COLOR;
       ctx.fill();
       ctx.lineWidth = 2;
@@ -784,7 +784,23 @@
       var y = timeToY(p.time);
       var predicted = classify(p.temp, p.time);
       var isCorrect = predicted === p.cls;
-      var size = 7;
+      var size = 10;
+
+      // Glow behind misclassified points
+      if (!isCorrect) {
+        ctx.save();
+        ctx.shadowColor = "#ef4444";
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(x, y - size);
+        ctx.lineTo(x + size, y);
+        ctx.lineTo(x, y + size);
+        ctx.lineTo(x - size, y);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(239, 68, 68, 0.3)";
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Draw diamond shape for test points
       ctx.beginPath();
@@ -795,19 +811,30 @@
       ctx.closePath();
       ctx.fillStyle = p.cls === 0 ? GOOD_COLOR : BAD_COLOR;
       ctx.fill();
-      ctx.lineWidth = 2;
+      ctx.lineWidth = isCorrect ? 2.5 : 3;
       ctx.strokeStyle = isCorrect ? "#ffffff" : "#000000";
       ctx.stroke();
 
-      // Draw X on wrong predictions
-      if (!isCorrect) {
-        ctx.strokeStyle = "#000000";
+      // Draw checkmark on correct predictions
+      if (isCorrect) {
+        ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.moveTo(x - 5, y - 5);
-        ctx.lineTo(x + 5, y + 5);
-        ctx.moveTo(x + 5, y - 5);
-        ctx.lineTo(x - 5, y + 5);
+        ctx.moveTo(x - 3, y);
+        ctx.lineTo(x - 1, y + 3);
+        ctx.lineTo(x + 4, y - 3);
+        ctx.stroke();
+      }
+
+      // Draw bold X on wrong predictions
+      if (!isCorrect) {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x - 4, y - 4);
+        ctx.lineTo(x + 4, y + 4);
+        ctx.moveTo(x + 4, y - 4);
+        ctx.lineTo(x - 4, y + 4);
         ctx.stroke();
       }
     }
@@ -821,7 +848,7 @@
     ctx.strokeStyle = "#e5e7eb";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    var lh = testVisible ? 70 : 55;
+    var lh = testVisible ? 88 : 55;
     if (ctx.roundRect) { ctx.roundRect(lx, ly, 155, lh, 8); }
     else { ctx.rect(lx, ly, 155, lh); }
     ctx.fill();
@@ -848,39 +875,76 @@
     } else {
       // Train (faded)
       ctx.save();
-      ctx.globalAlpha = 0.35;
+      ctx.globalAlpha = 0.2;
       ctx.beginPath();
-      ctx.arc(lx + 14, ly + 16, 5, 0, 2 * Math.PI);
-      ctx.fillStyle = GOOD_COLOR;
-      ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = "#374151";
-      ctx.fillText("Train 70%", lx + 24, ly + 20);
-
-      // Test (diamond)
-      ctx.beginPath();
-      var dx = lx + 14, dy = ly + 36;
-      ctx.moveTo(dx, dy - 5);
-      ctx.lineTo(dx + 5, dy);
-      ctx.lineTo(dx, dy + 5);
-      ctx.lineTo(dx - 5, dy);
-      ctx.closePath();
+      ctx.arc(lx + 14, ly + 16, 4, 0, 2 * Math.PI);
       ctx.fillStyle = "#9ca3af";
       ctx.fill();
-      ctx.fillStyle = "#374151";
-      ctx.fillText("Test 30%", lx + 24, ly + 40);
+      ctx.restore();
+      ctx.fillStyle = "#9ca3af";
+      ctx.fillText("Train 70%", lx + 24, ly + 20);
 
-      // Wrong
-      ctx.strokeStyle = "#000000";
+      // Test correct (diamond + checkmark)
+      var dx = lx + 14, dy = ly + 38;
+      ctx.beginPath();
+      ctx.moveTo(dx, dy - 6);
+      ctx.lineTo(dx + 6, dy);
+      ctx.lineTo(dx, dy + 6);
+      ctx.lineTo(dx - 6, dy);
+      ctx.closePath();
+      ctx.fillStyle = GOOD_COLOR;
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(lx + 10, ly + 50);
-      ctx.lineTo(lx + 18, ly + 58);
-      ctx.moveTo(lx + 18, ly + 50);
-      ctx.lineTo(lx + 10, ly + 58);
+      ctx.moveTo(dx - 2, dy);
+      ctx.lineTo(dx, dy + 2);
+      ctx.lineTo(dx + 3, dy - 2);
       ctx.stroke();
       ctx.fillStyle = "#374151";
-      ctx.fillText("Erreur", lx + 24, ly + 58);
+      ctx.fillText("Test correct", lx + 24, ly + 42);
+
+      // Test wrong (diamond + X)
+      var dx2 = lx + 14, dy2 = ly + 58;
+      ctx.beginPath();
+      ctx.moveTo(dx2, dy2 - 6);
+      ctx.lineTo(dx2 + 6, dy2);
+      ctx.lineTo(dx2, dy2 + 6);
+      ctx.lineTo(dx2 - 6, dy2);
+      ctx.closePath();
+      ctx.fillStyle = BAD_COLOR;
+      ctx.fill();
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(dx2 - 3, dy2 - 3);
+      ctx.lineTo(dx2 + 3, dy2 + 3);
+      ctx.moveTo(dx2 + 3, dy2 - 3);
+      ctx.lineTo(dx2 - 3, dy2 + 3);
+      ctx.stroke();
+      ctx.fillStyle = "#374151";
+      ctx.fillText("Test erreur", lx + 24, ly + 62);
+
+      // Count summary
+      var nCorrect = 0, nWrong = 0;
+      for (var ti = 0; ti < testPoints.length; ti++) {
+        if (classify(testPoints[ti].temp, testPoints[ti].time) === testPoints[ti].cls) nCorrect++;
+        else nWrong++;
+      }
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillStyle = "#22c55e";
+      ctx.fillText(nCorrect + " ok", lx + 10, ly + 80);
+      ctx.fillStyle = "#ef4444";
+      ctx.fillText(nWrong + " err", lx + 60, ly + 80);
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "10px sans-serif";
+      ctx.fillText("/ " + testPoints.length, lx + 108, ly + 80);
     }
   }
 
